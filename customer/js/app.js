@@ -2582,14 +2582,17 @@ async function initHomePage() {
   if (spotlight) {
     try {
       const featured = await ProductService.getFeatured();
+      const descEl = spotlight.querySelector(".spotlight__desc");
       if (!featured) {
         spotlight.href = "shop.html";
         const existingThumb = spotlight.querySelector(".spotlight__thumb");
         if (existingThumb) existingThumb.remove();
         spotlight.querySelector(".spotlight__title").textContent = "New arrivals coming soon";
         spotlight.querySelector(".spotlight__title").classList.remove("skeleton-text");
-        spotlight.querySelector(".spotlight__desc").textContent =
-          "Check back soon or browse our store catalog.";
+        if (descEl) {
+          descEl.hidden = false;
+          descEl.textContent = "Check back soon or browse our store catalog.";
+        }
         spotlight.querySelector(".spotlight__price").textContent = "";
       } else {
         spotlight.href = `product-detail.html?id=${encodeURIComponent(featured.id)}`;
@@ -2606,11 +2609,10 @@ async function initHomePage() {
         spotlight
           .querySelector(".spotlight__title")
           .classList.remove("skeleton-text");
-        spotlight.querySelector(".spotlight__desc").textContent =
-          featured.description ||
-          (featured.inStock
-            ? "In stock now at our Daet store."
-            : "Currently out of stock.");
+        if (descEl) {
+          descEl.textContent = "";
+          descEl.hidden = true;
+        }
         spotlight.querySelector(".spotlight__price").textContent = formatCurrency(
           featured.price,
         );
@@ -2618,8 +2620,12 @@ async function initHomePage() {
     } catch (e) {
       spotlight.querySelector(".spotlight__title").textContent = "Storefront offline";
       spotlight.querySelector(".spotlight__title").classList.remove("skeleton-text");
-      spotlight.querySelector(".spotlight__desc").textContent =
-        "Start the NIHAYA backend server to view live featured products.";
+      const descEl = spotlight.querySelector(".spotlight__desc");
+      if (descEl) {
+        descEl.hidden = false;
+        descEl.textContent =
+          "Start the NIHAYA backend server to view live featured products.";
+      }
     }
   }
 
