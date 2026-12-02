@@ -1,23 +1,8 @@
-/* =========================================================
-   NIHAYA Admin - Single Stylesheet (Figma Design System)
-   =========================================================
-   Sections:
-   1. Design Tokens (:root colors, radii, shadows, layout sizes)
-   2. App Shell & Forest-Green Sidebar Navigation
-   3. Top White Header & Admin Profile Dropdown
-   4. Hero Banner, White Cards, Grids & KPI Cards
-   5. Dashboard Widgets (Revenue, Weekly Orders Bars, Lists)
-   6. Buttons, Filter Pills, Tables & Status Badges
-   7. Category Cards (Products Grid)
-   8. Add/Edit Product Form, Upload Dropzone & Toggle Switches
-   9. Marketing Promo Rows, Banner Preview & Account Avatar
-   10. Modals, Figma Customer/Order Overlays, Confirm & Toasts
-   11. Auth Pages (Login & Account Recovery)
-   12. Loading, Error, Empty & Inline Validation States
-   13. Responsive Breakpoints (Tablet & Mobile)
-   ========================================================= */
+/* [FILE: admin/css/styles.css] All visual styles for the NIHAYA Admin Dashboard and Admin Login pages. */
+/* QUICK CTRL+F: [FIND: THEME COLORS] [FIND: SIDEBAR AND TOPBAR] [FIND: HERO AND CARDS] [FIND: CHARTS] [FIND: BUTTONS AND TABLES] [FIND: STATUS BADGES] [FIND: PRODUCT FORMS] [FIND: MODALS] [FIND: LOGIN PAGES] [FIND: RESPONSIVE] [FIND: PRINT SLIP] [FIND: PRODUCT COLORS] */
+/* Connected to: all HTML pages inside admin/. */
 
-/* 1. Design Tokens */
+/* [FIND: THEME COLORS] Styles: Brand colors, fonts, shadows, and sidebar/topbar sizes. Used in: all admin pages. */
 :root {
   --primary: #0f6b36;
   --primary-dark: #084a25;
@@ -88,10 +73,7 @@ button {
   display: none !important;
 }
 
-/* =========================================================
-   App Shell — Exact Figma 285px Sidebar + 72px White Header
-   ========================================================= */
-
+/* [FIND: SIDEBAR AND TOPBAR] Styles: Left green sidebar navigation and fixed layout shell. Used in: all protected admin pages. */
 .app-shell {
   min-height: 100vh;
 }
@@ -113,7 +95,6 @@ button {
   overscroll-behavior: contain;
 }
 
-/* Nihaya Logo at Top of Left Sidebar (Logo Only, No White Box) */
 .sidebar-brand {
   display: flex;
   align-items: center;
@@ -137,6 +118,7 @@ button {
   gap: 20px;
 }
 
+/* [FIND: SIDEBAR BADGES] Styles: Red unread inquiry / pending order counters in the left sidebar. Used in: all protected admin pages. */
 .nav-pill {
   height: 68px;
   padding: 0 28px;
@@ -169,7 +151,6 @@ button {
   box-shadow: 0 6px 20px rgba(4, 38, 18, 0.22);
 }
 
-/* Right Main Column */
 .main-wrap {
   min-height: 100vh;
   min-width: 0;
@@ -179,7 +160,7 @@ button {
   background: linear-gradient(135deg, #e3efe7 0%, #c8ddd0 100%);
 }
 
-/* White Top Header */
+/* [FIND: TOP HEADER] Styles: Top white bar with page title, admin profile chip, and dropdown menu. Used in: all protected admin pages. */
 .topbar {
   position: sticky;
   top: 0;
@@ -350,10 +331,7 @@ button {
   background: var(--danger-bg);
 }
 
-/* =========================================================
-   Main Content Area & Exact Figma Cards / Banners
-   ========================================================= */
-
+/* [FIND: MAIN CONTENT AREA] Styles: Main scrollable container where admin/js/app.js renders each page. Used in: all protected admin pages. */
 .page-root {
   flex: 1;
   min-width: 0;
@@ -374,7 +352,7 @@ button {
   min-width: 0;
 }
 
-/* Deep Forest Green Hero Banner */
+/* [FIND: HERO AND CARDS] Styles: Deep green page hero banner at the top of each admin screen. Used in: dashboard, products, orders, customers, marketing, account. */
 .hero-banner {
   border-radius: var(--radius-xl);
   background: linear-gradient(90deg, var(--banner-from) 0%, var(--banner-to) 100%);
@@ -444,7 +422,7 @@ button {
   outline: 2px solid var(--surface-dark);
 }
 
-/* Figma White Cards */
+/* [FIND: WHITE CARDS] Styles: Rounded white content panels and grids. Used in: all admin pages. */
 .card {
   background: var(--white);
   border-radius: var(--radius-xl);
@@ -491,7 +469,6 @@ button {
   height: 14px;
 }
 
-/* Grids matching Figma proportions */
 .grid-3 {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -553,7 +530,7 @@ button {
   flex-shrink: 0;
 }
 
-/* Centered KPI Cards (Products, Customers, Marketing, Orders) */
+/* [FIND: KPI STAT CARDS] Styles: Summary metric cards (Total Orders, Pending, Delivered, Customers). Used in: products, orders, customers, marketing. */
 .kpi-card {
   text-align: center;
   padding: 18px 20px 22px;
@@ -572,7 +549,6 @@ button {
   line-height: 1.1;
 }
 
-/* Dashboard Specific Widgets */
 .rev-big {
   margin: 2px 0 4px;
   font-size: 32px;
@@ -625,7 +601,7 @@ button {
   margin-top: 4px;
 }
 
-/* Pure CSS Figma Weekly Orders Bar Chart */
+/* [FIND: CHARTS] Styles: Weekly Orders bar chart on the Dashboard. Used in: admin/dashboard.html. */
 .weekly-bars {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
@@ -663,7 +639,6 @@ button {
   color: var(--ink-subtle);
 }
 
-/* Clean Divider Lists */
 .clean-list > * {
   padding: 11px 0;
   border-bottom: 1px solid #edf4f0;
@@ -699,10 +674,7 @@ button {
   background: #f4faf6;
 }
 
-/* =========================================================
-   Buttons, Pills, Filter Tabs, Tables, Status Badges
-   ========================================================= */
-
+/* [FIND: BUTTONS AND TABLES] Styles: Solid, outline, and danger buttons plus filter pills. Used in: all admin pages. */
 .btn-solid {
   display: inline-flex;
   align-items: center;
@@ -835,7 +807,6 @@ button {
   width: 100%;
 }
 
-/* Filter Pills inside Table Cards */
 .filter-pills {
   display: flex;
   flex-wrap: wrap;
@@ -864,7 +835,7 @@ button {
   font-weight: 600;
 }
 
-/* Figma Data Tables */
+/* [FIND: DATA TABLES] Styles: Horizontal scroll tables for products, orders, customers, and inquiries. Used in: admin/products.html, orders.html, customers.html. */
 .table-scroll {
   width: 100%;
   max-width: 100%;
@@ -950,7 +921,7 @@ table.figma-table tbody tr:hover {
   font-weight: 500;
 }
 
-/* Soft Status Pills (Order, Payment, Product & Customer Statuses) */
+/* [FIND: STATUS BADGES] Styles: Colored badges for order, payment, stock, visibility, and inquiry statuses. Used in: all admin tables and modals. */
 .status-pill {
   display: inline-flex;
   align-items: center;
@@ -1028,10 +999,7 @@ table.figma-table tbody tr:hover {
   color: var(--white);
 }
 
-/* =========================================================
-   Products — Categories (Figma Admin v2 — Improved)
-   ========================================================= */
-
+/* [FIND: CATEGORY CARDS] Styles: Category grid cards on Products > Categories tab. Used in: admin/products.html. */
 .cat-card {
   display: flex;
   flex-direction: column;
@@ -1241,10 +1209,7 @@ table.figma-table tbody tr:hover {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
 }
 
-/* =========================================================
-   Add Product Screen & Forms (Exact Figma styling)
-   ========================================================= */
-
+/* [FIND: PRODUCT FORMS] Styles: Form labels, inputs, image upload dropzones, and switches. Used in: admin/add-product.html and modals. */
 .field-label {
   display: block;
   font-size: 11px;
@@ -1374,7 +1339,6 @@ table.figma-table tbody tr:hover {
   height: 13px;
 }
 
-/* Toggle Switch */
 .toggle-switch {
   position: relative;
   width: 40px;
@@ -1404,7 +1368,7 @@ table.figma-table tbody tr:hover {
   transform: translateX(18px);
 }
 
-/* Marketing Screen */
+/* [FIND: MARKETING STYLES] Styles: Promo code rows and hero banner preview on Admin Marketing. Used in: admin/marketing.html. */
 .promo-row {
   background: var(--surface);
   border-radius: 14px;
@@ -1446,7 +1410,7 @@ table.figma-table tbody tr:hover {
   color: #cfe5d8;
 }
 
-/* Account Avatar Circle */
+/* [FIND: ACCOUNT PROFILE STYLES] Styles: Large avatar circle and My Account settings cards. Used in: admin/my-account.html. */
 .account-avatar-lg {
   width: 60px;
   height: 60px;
@@ -1468,10 +1432,7 @@ table.figma-table tbody tr:hover {
   object-fit: cover;
 }
 
-/* =========================================================
-   Modals, Confirm Dialog, Toasts, Signed Out
-   ========================================================= */
-
+/* [FIND: MODALS] Styles: Popup modal overlay, Customer/Order detail layouts, confirm dialog, and toasts. Used in: all admin pages. */
 .modal-overlay {
   position: fixed;
   inset: 0;
@@ -1511,7 +1472,6 @@ table.figma-table tbody tr:hover {
   max-width: 680px;
 }
 
-/* Exact Figma Overlay / Customer Details (199:604) & Order Details (199:834) */
 .modal-box.modal-figma-customer,
 .modal-box.modal-figma-order {
   max-width: 480px;
@@ -1802,10 +1762,7 @@ table.figma-table tbody tr:hover {
   color: var(--ink-subtle);
 }
 
-/* =========================================================
-   Auth Pages (Login, Forgot Password, Forgot Username, Reset)
-   ========================================================= */
-
+/* [FIND: LOGIN PAGES] Styles: Centered card layout for Login, Forgot Password, Forgot Username, and Reset Password. Used in: admin/login.html and auth pages. */
 body.auth-page {
   min-height: 100vh;
   background: linear-gradient(135deg, #e3efe7 0%, #c8ddd0 100%);
@@ -1922,10 +1879,7 @@ body.auth-page {
   line-height: 1.45;
 }
 
-/* =========================================================
-   Loading, Error, Empty & Inline Validation States
-   ========================================================= */
-
+/* [FIND: LOADING AND EMPTY STATES] Styles: Loading spinners, error states, and empty-table messages. Used in: all admin pages. */
 .state-card {
   padding: 56px 24px;
   display: flex;
@@ -1997,7 +1951,6 @@ body.auth-page {
   background: #7f1d1d;
 }
 
-/* Mobile Helpers & Responsive */
 .mobile-only {
   display: none;
 }
@@ -2049,7 +2002,6 @@ body.auth-page {
   background: rgba(255, 255, 255, 0.22);
 }
 
-/* Small Desktop / Large Tablet Landscape */
 @media (max-width: 1180px) {
   :root {
     --sidebar-w: 240px;
@@ -2080,7 +2032,7 @@ body.auth-page {
   }
 }
 
-/* Tablet Portrait & Mobile Navigation Drawer */
+/* [FIND: RESPONSIVE] Styles: Tablet and mobile responsive rules plus slide-out sidebar drawer. Used in: all admin pages. */
 @media (max-width: 1024px) {
   .mobile-only {
     display: inline-flex;
@@ -2157,7 +2109,6 @@ body.auth-page {
   }
 }
 
-/* Mobile Phones */
 @media (max-width: 640px) {
   :root {
     --header-h: 62px;
@@ -2359,7 +2310,6 @@ body.auth-page {
   }
 }
 
-/* Very Small Phones */
 @media (max-width: 400px) {
   .mini-stats-3,
   .visitors-grid {
@@ -2381,12 +2331,12 @@ body.auth-page {
   }
 }
 
-/* Protected Route Guard: prevent unauthenticated UI flash before session check completes */
+/* [FIND: AUTH FLASH GUARD] Styles: Hides protected admin pages until session check passes so unauthorized users never see a flash of data. Used in: all protected admin pages. */
 body[data-page]:not(.auth-ready) #app-shell {
   display: none;
 }
 
-/* Product Visibility Controls (Add/Edit Product & All Products Table) */
+/* [FIND: PRODUCT VISIBILITY CONTROLS] Styles: Storefront visibility status panel and Show on Website toggles. Used in: admin/add-product.html and admin/products.html. */
 .visibility-panel {
   background: var(--surface-soft, #f4faf6);
   border: 1px solid #d7e8de;
@@ -2450,7 +2400,7 @@ body[data-page]:not(.auth-ready) #app-shell {
   border-color: #fecaca;
 }
 
-/* Server-Side Table Pagination, Sort Indicators & Secondary Filters */
+/* [FIND: TABLE PAGINATION] Styles: Page number buttons and sortable column headers. Used in: admin tables. */
 .table-pagination {
   display: flex;
   align-items: center;
@@ -2550,7 +2500,6 @@ select:disabled {
   cursor: not-allowed;
 }
 
-/* CSV Export Button & Courier Tracking Form */
 .btn-hero-outline {
   display: inline-flex;
   align-items: center;
@@ -2656,7 +2605,7 @@ select:disabled {
   }
 }
 
-/* Printable Order Receipt & Packing Slip (CSP-safe in-page print sheet) */
+/* [FIND: PRINT SLIP] Styles: Printable Order Receipt and Packing Slip layout triggered from Order Modal. Used in: admin/orders.html. */
 #nihaya-print-sheet {
   display: none;
 }
@@ -2799,7 +2748,6 @@ select:disabled {
   }
 }
 
-/* Sidebar Notification Badges & Quick View Storefront Link */
 .nav-pill {
   position: relative;
 }
@@ -2863,7 +2811,7 @@ select:disabled {
   color: #ffffff;
 }
 
-/* ---------- Product Color Options Manager ---------- */
+/* [FIND: PRODUCT COLORS] Styles: Color chip tags and Add Color input in Add/Edit Product. Used in: admin/add-product.html. */
 .color-manager-input-row {
   display: flex;
   gap: 8px;
@@ -2951,5 +2899,4 @@ select:disabled {
 .color-tag-remove:hover {
   color: var(--danger);
 }
-
 

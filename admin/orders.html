@@ -1,4 +1,7 @@
 <!doctype html>
+<!-- [FILE: admin/orders.html] Admin Orders management page (order table, payment verification, Delivery/Pickup status, printable slip). -->
+<!-- QUICK CTRL+F: [FIND: SIDEBAR MENU] [FIND: TOPBAR] [FIND: MAIN PAGE CONTENT] [FIND: MODAL CONTAINER] [FIND: ADMIN SCRIPT] -->
+<!-- Connected to: admin/js/app.js (renderOrders() and openOrderModal()), admin/css/styles.css, and backend/server.js. -->
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -17,13 +20,12 @@
     <div id="app-shell" class="app-shell">
       <div id="mobile-backdrop" class="mobile-backdrop hidden"></div>
 
-      <!-- Left Forest-Green Sidebar Navigation -->
+      <!-- [FIND: SIDEBAR MENU] What it shows: Left navigation menu with links to Dashboard, Products, Orders, Customers, Marketing, My Account, View Storefront, and Logout. Connected to: admin/js/app.js syncSidebarBadges(). -->
       <aside id="sidebar" class="sidebar" aria-label="Primary Navigation">
         <button id="mobile-close-btn" type="button" class="mobile-close-btn mobile-only" aria-label="Close navigation">
           <i data-lucide="x"></i>
         </button>
 
-        <!-- Nihaya Logo at Top of Sidebar -->
         <a href="./dashboard.html" class="sidebar-brand" aria-label="NIHAYA Dashboard">
           <img src="./assets/images/nihaya-logo.png" alt="NIHAYA" />
         </a>
@@ -62,7 +64,8 @@
       </aside>
 
       <div class="main-wrap">
-        <!-- Top White Header Bar & Admin Profile Dropdown -->
+
+        <!-- [FIND: TOPBAR] What it shows: Top header bar displaying current page title, mobile menu button, and logged-in admin profile menu. Connected to: admin/js/app.js syncShell(). -->
         <header class="topbar" id="topbar">
           <div class="topbar-left">
             <button
@@ -107,12 +110,12 @@
           </div>
         </header>
 
-        <!-- Dynamic Page Content (rendered by js/app.js) -->
+        <!-- [FIND: MAIN PAGE CONTENT] What it shows: Empty container dynamically filled by admin/js/app.js (renderOrders() and openOrderModal()) after verifying admin login. Connected to: admin/js/app.js. -->
         <main id="page-root" class="page-root"></main>
       </div>
     </div>
 
-    <!-- Shared Modal Overlay (Customer Details, Order Details, Forms) -->
+    <!-- [FIND: MODAL CONTAINER] What it shows: Reusable popup modal shell for viewing/editing orders, products, categories, customers, inquiries, and promos. Connected to: admin/js/app.js openModal(). -->
     <div id="modal-root" class="modal-overlay hidden" role="dialog" aria-modal="true">
       <div class="modal-backdrop" data-modal-close></div>
       <div id="modal-box" class="modal-box">
@@ -130,7 +133,7 @@
       </div>
     </div>
 
-    <!-- Confirmation Dialog for Destructive Actions -->
+    <!-- [FIND: CONFIRM POPUP] What it shows: Confirmation dialog shown before deleting records or toggling payment status. Connected to: admin/js/app.js confirmDialog(). -->
     <div id="confirm-root" class="modal-overlay hidden" role="alertdialog" aria-modal="true">
       <div class="modal-backdrop" data-confirm-close></div>
       <div class="modal-box modal-sm">
@@ -150,10 +153,10 @@
       </div>
     </div>
 
-    <!-- Toast Notification Container -->
     <div id="toast-container" class="toast-container"></div>
 
-    <!-- Single backend-ready application script -->
+    <!-- [FIND: ADMIN SCRIPT] What it does: Loads all Admin Dashboard logic and connects this page to backend/server.js. Connected to: admin/js/app.js. -->
     <script src="./js/app.js"></script>
   </body>
 </html>
+

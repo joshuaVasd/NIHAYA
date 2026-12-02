@@ -1,27 +1,11 @@
-/* =========================================================
-   NIHAYA Admin - Secure Backend-Connected Application Script
-   =========================================================
-   Structure (all inside one file, mirroring customer/js/app.js):
-   1. CONFIG           - API base URL & REST endpoints
-   2. API CLIENT       - Centralized fetch wrapper with HttpOnly cookies
-                         (credentials: 'include') and X-CSRF-Token protection
-   3. AUTH SERVICE     - Server-verified cookie session & route guards
-                         (zero tokens or credentials stored in JS storage)
-   4. DOMAIN SERVICES  - Live REST API CRUD for Dashboard, Products, Categories,
-                         Orders, Customers, Marketing, and Account
-   5. VALIDATORS       - Reusable form validation & inline error helpers
-   6. UI HELPERS       - Formatters, badges, modals, confirms, toasts, states
-   7. PAGE CONTROLLERS - Render & event logic for each HTML page
-   8. APP BOOTSTRAP    - Verifies admin session via backend before rendering
-   ========================================================= */
-
-/* ---------------------------------------------------------
-   1. CONFIG - Centralized Environment & API Endpoints
-   --------------------------------------------------------- */
+// [FILE: admin/js/app.js] All frontend JavaScript for the NIHAYA Admin Dashboard (login, dashboard, products, categories, orders, customers, inquiries, marketing, account settings).
+// QUICK CTRL+F: [FIND: API CLIENT] [FIND: AUTH SESSION] [FIND: VALIDATORS] [FIND: DASHBOARD PAGE] [FIND: CATEGORIES PAGE] [FIND: ALL PRODUCTS PAGE] [FIND: ADD PRODUCT PAGE] [FIND: CUSTOMERS PAGE] [FIND: MARKETING PAGE] [FIND: ORDERS PAGE] [FIND: MY ACCOUNT PAGE] [FIND: LOGIN PAGE]
+// Connected to: backend/server.js (/api/* endpoints) and all HTML files inside admin/.
 
 (function () {
   const overrides = window.__NIHAYA_ENV__ || {};
 
+  // [FIND: API BASE URL] What it does: Detects the backend /api base URL automatically (localhost:3000 or current server origin). Connected to: backend/server.js.
   function resolveDefaultApiBase() {
     if (overrides.API_BASE_URL) {
       return String(overrides.API_BASE_URL).replace(/\/+$/, '');
@@ -83,14 +67,6 @@
   window.NIHAYA.config = CONFIG;
 })();
 
-
-/* =========================================================
-   2. NIHAYA Admin - Centralized Secure HTTP API Client
-   Uses HttpOnly session cookies (`credentials: 'include'`) and
-   attaches per-session `X-CSRF-Token` on all mutating requests.
-   Never stores authentication tokens in localStorage/sessionStorage.
-   ========================================================= */
-
 (function () {
   class ApiError extends Error {
     constructor(message, status = 0, details = null) {
@@ -101,7 +77,7 @@
     }
   }
 
-  /** Builds a full API URL by combining API_BASE_URL, path, and optional query params. */
+  // [FIND: BUILD API URL] What it does: Combines the API base URL, endpoint path, and query string parameters. Connected to: request().
   function buildUrl(path, query) {
     const base = window.NIHAYA.config.API_BASE_URL;
     const cleanPath = path.startsWith('/') ? path : '/' + path;
@@ -116,9 +92,7 @@
     return url.toString();
   }
 
-  /**
-   * Sends an HTTP request with HttpOnly cookie credentials, CSRF header, timeout, and safe error handling.
-   */
+  // [FIND: API CLIENT] What it does: Sends authenticated fetch requests to backend/server.js with credentials cookie and X-CSRF-Token header, handling errors and session timeouts. Connected to: all admin API calls and backend/server.js.
   async function request(method, path, { body, query, headers = {}, skipAuth = false } = {}) {
     const controller = new AbortController();
     const timeoutMs = window.NIHAYA.config.API_TIMEOUT_MS || 15000;
@@ -131,7 +105,6 @@
       headers
     );
 
-    // Attach in-memory CSRF token on state-changing requests
     if (!skipAuth && upperMethod !== 'GET' && upperMethod !== 'HEAD' && window.NIHAYA.auth) {
       const csrf = window.NIHAYA.auth.getCsrfToken();
       if (csrf) {
@@ -192,30 +165,21 @@
   };
 })();
 
-
-/* =========================================================
-   3. NIHAYA Admin - Secure Server-Backed Auth & Session Service
-   - Session ID lives ONLY in an HttpOnly cookie managed by the server.
-   - Only non-sensitive user profile metadata and the per-session
-     CSRF token are held in memory (never written to localStorage).
-   - Backend enforces authentication, RBAC, rate limiting, and CSRF
-     on every protected API endpoint and admin HTML page.
-   ========================================================= */
-
 (function () {
-  // Purge any legacy client-side session/mock keys from older versions
+
   try {
     window.localStorage.removeItem('nihaya_admin_session_v1');
     window.sessionStorage.removeItem('nihaya_admin_session_v1');
     window.localStorage.removeItem('nihaya_local_admin_profile_v1');
     window.localStorage.removeItem('nihaya_figma_admin_v6');
   } catch {
-    // ignore storage errors
+
   }
 
   let currentUser = null;
   let csrfToken = null;
 
+  // [FIND: AUTH SESSION] What it does: Keeps only safe admin display fields (id, name, username, email, role) in memory. Connected to: login and verifySession.
   function sanitizeUser(user) {
     if (!user || typeof user !== 'object' || Array.isArray(user)) return null;
     const copy = Object.assign({}, user);
@@ -224,15 +188,18 @@
     return copy;
   }
 
+  // [FIND: CLEAR SESSION] What it does: Clears the in-memory admin user and CSRF token on logout or expired session. Connected to: logout() and request().
   function clearSession() {
     currentUser = null;
     csrfToken = null;
   }
 
+  // [FIND: GET ADMIN USER] What it does: Returns the currently signed-in admin profile object. Connected to: topbar profile chip and My Account page.
   function getUser() {
     return currentUser;
   }
 
+  // [FIND: CSRF TOKEN] What it does: Reads the active CSRF token attached to POST/PUT/PATCH/DELETE requests. Connected to: request() and backend/server.js requireAdmin().
   function getCsrfToken() {
     return csrfToken;
   }
@@ -241,16 +208,19 @@
     csrfToken = typeof token === 'string' && token.trim() ? token.trim() : null;
   }
 
+  // [FIND: UPDATE SESSION USER] What it does: Updates the in-memory admin profile right after saving My Account changes. Connected to: renderAccount() and syncShell().
   function updateSessionUser(user) {
     const clean = sanitizeUser(user);
     if (!clean) return;
     currentUser = Object.assign({}, currentUser || {}, clean);
   }
 
+  // [FIND: CHECK AUTH] What it does: Checks if an admin user object is currently loaded. Connected to: boot().
   function isAuthenticated() {
     return Boolean(currentUser && currentUser.id);
   }
 
+  // [FIND: ROLE CHECK] What it does: Checks if the signed-in admin has an allowed role (admin, manager, staff). Connected to: protected UI controls.
   function hasRole(allowedRoles = []) {
     if (!allowedRoles.length) return true;
     if (!currentUser) return false;
@@ -258,6 +228,7 @@
     return allowedRoles.map((r) => String(r).toLowerCase()).includes(role);
   }
 
+  // [FIND: LOGIN REDIRECT] What it does: Remembers the current admin page so after logging in the user returns to where they were. Connected to: redirectToLogin() and admin/login.html.
   function buildLoginRedirectUrl() {
     const currentPath = window.location.pathname || '';
     const fileName = currentPath.split('/').pop() || 'dashboard.html';
@@ -276,10 +247,7 @@
     window.location.replace(buildLoginRedirectUrl());
   }
 
-  /**
-   * Verifies the HttpOnly admin session cookie with the backend (GET /api/auth/me).
-   * Populates in-memory user profile and CSRF token on success.
-   */
+  // [FIND: VERIFY SESSION] What it does: Calls GET /api/auth/me on page load to confirm the HttpOnly login cookie is still valid. Connected to: boot() and backend/server.js /api/auth/me.
   async function verifySession() {
     const cfg = window.NIHAYA.config;
     try {
@@ -298,10 +266,7 @@
     }
   }
 
-  /**
-   * Authenticates an admin against POST /api/auth/login.
-   * Server sets the HttpOnly session cookie and returns { user, csrfToken }.
-   */
+  // [FIND: ADMIN LOGIN ACTION] What it does: Sends username/email + password to POST /api/auth/login and stores user + CSRF token in memory. Connected to: admin/login.html and backend/server.js.
   async function login({ identifier, password, remember = false }) {
     if (window.location.protocol === 'file:') {
       throw new window.NIHAYA.ApiError(
@@ -339,28 +304,31 @@
     return { user: currentUser };
   }
 
-  /** Logs the admin out on the server (revoking session & clearing HttpOnly cookie). */
+  // [FIND: ADMIN LOGOUT ACTION] What it does: Calls POST /api/auth/logout, clears session, and sends browser back to admin/login.html. Connected to: sidebar Logout button.
   async function logout() {
     const cfg = window.NIHAYA.config;
     try {
       await window.NIHAYA.apiClient.post(cfg.ENDPOINTS.AUTH.LOGOUT);
     } catch {
-      // Clear local state regardless of network failure
+
     } finally {
       clearSession();
     }
   }
 
+  // [FIND: FORGOT PASSWORD ACTION] What it does: Calls POST /api/auth/forgot-password to email a reset link. Connected to: admin/forgot-password.html.
   async function requestPasswordReset(email) {
     const cfg = window.NIHAYA.config;
     return window.NIHAYA.apiClient.post(cfg.ENDPOINTS.AUTH.FORGOT_PASSWORD, { email }, { skipAuth: true });
   }
 
+  // [FIND: FORGOT USERNAME ACTION] What it does: Calls POST /api/auth/forgot-username to email the admin username. Connected to: admin/forgot-username.html.
   async function requestUsernameReminder(email) {
     const cfg = window.NIHAYA.config;
     return window.NIHAYA.apiClient.post(cfg.ENDPOINTS.AUTH.FORGOT_USERNAME, { email }, { skipAuth: true });
   }
 
+  // [FIND: RESET PASSWORD ACTION] What it does: Calls POST /api/auth/reset-password with the reset token and new password. Connected to: admin/reset-password.html.
   async function resetPassword({ token, newPassword }) {
     const cfg = window.NIHAYA.config;
     return window.NIHAYA.apiClient.post(
@@ -389,16 +357,11 @@
   };
 })();
 
-
-/* =========================================================
-   4. NIHAYA Admin - Domain REST API Services
-   All operations talk directly to the shared SQLite backend API.
-   ========================================================= */
-
 (function () {
   const cfg = () => window.NIHAYA.config;
   const api = () => window.NIHAYA.apiClient;
 
+  // [FIND: ADMIN API SERVICES] What it does: Wrapper methods for every admin API endpoint (dashboard, products, categories, orders, customers, inquiries, marketing, account, payment settings). Connected to: backend/server.js.
   const dashboardService = {
     async getOverview() {
       return api().get(cfg().ENDPOINTS.DASHBOARD);
@@ -608,24 +571,21 @@
   };
 })();
 
-
-/* =========================================================
-   NIHAYA Admin - Centralized Form Validation Helpers
-   ========================================================= */
-
 (function () {
   const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   const CODE_RE = /^[A-Z0-9_-]{3,24}$/;
 
+  // [FIND: VALIDATORS] What it does: Helper that checks if an input field is empty or whitespace. Connected to: all admin form validators.
   function isBlank(val) {
     return !String(val ?? '').trim();
   }
 
+  // [FIND: EMAIL VALIDATOR] What it does: Checks whether a typed email string has valid format. Connected to: auth and account forms.
   function isValidEmail(email) {
     return EMAIL_RE.test(String(email ?? '').trim());
   }
 
-  /** Validates the Add/Edit Product form (name, category, positive price, whole-number stock). */
+  // [FIND: VALIDATE PRODUCT FORM] What it does: Validates product name, SKU, price, stock, and category before saving. Connected to: admin/add-product.html.
   function validateProduct(data) {
     const errors = {};
     if (isBlank(data.name)) errors.name = 'Product name is required.';
@@ -650,6 +610,7 @@
     return { valid: Object.keys(errors).length === 0, errors };
   }
 
+  // [FIND: VALIDATE CATEGORY FORM] What it does: Checks category name before creating or editing a category. Connected to: openCategoryModal().
   function validateCategory(data) {
     const errors = {};
     if (isBlank(data.name)) errors.name = 'Category name is required.';
@@ -657,6 +618,7 @@
     return { valid: Object.keys(errors).length === 0, errors };
   }
 
+  // [FIND: VALIDATE PROMO FORM] What it does: Validates promo title, code, discount, and date range. Connected to: openPromoModal() in admin/marketing.html.
   function validatePromotion(data) {
     const errors = {};
     if (isBlank(data.name)) errors.name = 'Promotion name is required.';
@@ -668,6 +630,7 @@
     return { valid: Object.keys(errors).length === 0, errors };
   }
 
+  // [FIND: VALIDATE BANNER FORM] What it does: Validates homepage banner headline and CTA fields. Connected to: openBannerModal() in admin/marketing.html.
   function validateBanner(data) {
     const errors = {};
     if (isBlank(data.title)) errors.title = 'Banner headline is required.';
@@ -677,6 +640,7 @@
     return { valid: Object.keys(errors).length === 0, errors };
   }
 
+  // [FIND: VALIDATE PROFILE FORM] What it does: Validates admin full name, username, and email before saving. Connected to: admin/my-account.html.
   function validateProfile(data) {
     const errors = {};
     if (isBlank(data.fullName)) errors.fullName = 'Full name is required.';
@@ -687,6 +651,7 @@
     return { valid: Object.keys(errors).length === 0, errors };
   }
 
+  // [FIND: VALIDATE QR SETTINGS] What it does: Validates QRPh merchant display name before saving. Connected to: admin/my-account.html.
   function validatePaymentSettings(data) {
     const errors = {};
     if (isBlank(data.accountName)) errors.accountName = 'Account / merchant name is required.';
@@ -696,6 +661,7 @@
     return { valid: Object.keys(errors).length === 0, errors };
   }
 
+  // [FIND: VALIDATE SHIPPING AND PICKUP] What it does: Validates delivery shipping fee and Store Pickup address/hours when pickup is turned on. Connected to: admin/my-account.html.
   function validateFulfillmentSettings(data) {
     const errors = {};
     const fee = Number(data.shippingFee);
@@ -714,6 +680,7 @@
     return { valid: Object.keys(errors).length === 0, errors };
   }
 
+  // [FIND: VALIDATE PASSWORD CHANGE] What it does: Checks current password, min 8 characters, and matching confirm password. Connected to: admin/my-account.html.
   function validatePasswordChange(data) {
     const errors = {};
     if (isBlank(data.currentPassword)) errors.currentPassword = 'Current password is required.';
@@ -725,6 +692,7 @@
     return { valid: Object.keys(errors).length === 0, errors };
   }
 
+  // [FIND: VALIDATE LOGIN FORM] What it does: Checks that username/email and password are not blank. Connected to: admin/login.html.
   function validateLogin(data) {
     const errors = {};
     if (isBlank(data.identifier)) errors.identifier = 'Please enter your username or email.';
@@ -732,6 +700,7 @@
     return { valid: Object.keys(errors).length === 0, errors };
   }
 
+  // [FIND: VALIDATE RESET PASSWORD] What it does: Checks new password length and match on the reset password page. Connected to: admin/reset-password.html.
   function validateResetPassword(data) {
     const errors = {};
     const np = String(data.newPassword || '');
@@ -748,7 +717,7 @@
     form.querySelectorAll('.input-invalid').forEach((el) => el.classList.remove('input-invalid'));
   }
 
-  /** Displays inline red error messages below invalid inputs inside a form. */
+  // [FIND: FORM ERROR DISPLAY] What it does: Highlights invalid form inputs in red and displays field error messages below them. Connected to: all admin forms.
   function showFormErrors(form, errors) {
     clearFormErrors(form);
     if (!form || !errors) return;
@@ -782,11 +751,6 @@
   };
 })();
 
-
-/* =========================================================
-   NIHAYA Admin - Shared UI Helpers, Modals, Toasts & States
-   ========================================================= */
-
 (function () {
   const ICON_MAP = {
     Cellphone: 'smartphone',
@@ -796,6 +760,7 @@
     Powerbank: 'battery-charging',
   };
 
+  // [FIND: HTML ESCAPE] What it does: Escapes unsafe HTML characters before inserting database text into templates to prevent XSS. Connected to: all admin UI renderers.
   function esc(str) {
     return String(str ?? '')
       .replace(/&/g, '&amp;')
@@ -805,12 +770,12 @@
       .replace(/'/g, '&#39;');
   }
 
-  /** Formats a number as Philippine Pesos (e.g. 1299 -> ₱1,299). */
+  // [FIND: FORMAT PESO] What it does: Formats numbers as Philippine Peso strings (e.g. ₱1,299). Connected to: dashboard, products, orders, customers.
   function formatPeso(n) {
     return '\u20B1' + (Number(n) || 0).toLocaleString('en-PH', { maximumFractionDigits: 0 });
   }
 
-  /** Computes stock label ('Out of stock', 'Low stock', or 'In stock') from quantity. */
+  // [FIND: STOCK BADGE LABEL] What it does: Converts stock number to "Out of Stock", "Low Stock" (<=9), or "In Stock". Connected to: products table and stock watch.
   function getStockLabel(stock) {
     const q = Number(stock) || 0;
     if (q <= 0) return 'Out of stock';
@@ -818,7 +783,7 @@
     return 'In stock';
   }
 
-  /** Formats an ISO timestamp into a readable local date and time string. */
+  // [FIND: FORMAT DATE] What it does: Converts ISO timestamps from SQLite into readable dates and times. Connected to: orders, customers, inquiries.
   function formatDateTime(iso) {
     if (!iso) return 'Not yet verified';
     const d = new Date(iso);
@@ -832,7 +797,7 @@
     });
   }
 
-  /** Resolves uploaded `/uploads/...` URLs against the shared backend origin. */
+  // [FIND: MEDIA URL] What it does: Resolves relative /uploads/... image paths to the backend server URL. Connected to: product, category, QR, and banner images.
   function mediaUrl(url) {
     if (!url || typeof url !== 'string') return '';
     const trimmed = url.trim();
@@ -844,10 +809,10 @@
     return trimmed;
   }
 
-  /** Renders a color-coded status badge for order, payment, visibility, stock, customer, or promo statuses. */
+  // [FIND: STATUS PILL] What it does: Renders colored badge pills for order, payment, stock, visibility, and inquiry statuses. Connected to: all admin tables and modals.
   function statusPill(status) {
     const map = {
-      // Order statuses
+
       Pending: 'pill-amber',
       Processing: 'pill-blue',
       Shipped: 'pill-purple',
@@ -855,14 +820,14 @@
       Completed: 'pill-green',
       Delivered: 'pill-green',
       Cancelled: 'pill-red',
-      // Payment statuses
+
       'Payment Pending': 'pill-amber',
       Paid: 'pill-green',
-      // Product visibility statuses
+
       Published: 'pill-green',
       Hidden: 'pill-gray',
       'Out of Stock': 'pill-red',
-      // Stock, customer & promo statuses
+
       'In stock': 'pill-green',
       'Low stock': 'pill-red',
       'Out of stock': 'pill-gray',
@@ -871,7 +836,7 @@
       Inactive: 'pill-gray',
       Scheduled: 'pill-mid',
       Ended: 'pill-gray',
-      // Inquiry statuses
+
       Unread: 'pill-amber',
       Read: 'pill-blue',
       Resolved: 'pill-green',
@@ -930,6 +895,7 @@
     }
   }
 
+  // [FIND: TOAST NOTIFICATION] What it does: Shows floating success/error/info notifications in the corner of the Admin dashboard. Connected to: all admin actions.
   function toast(message, type = 'success') {
     const wrap = document.getElementById('toast-container');
     if (!wrap) return;
@@ -943,11 +909,12 @@
     setTimeout(() => el.remove(), 3400);
   }
 
+  // [FIND: FLASH TOAST ACROSS REDIRECT] What it does: Saves a toast in sessionStorage so it still shows after redirecting pages (e.g. Add Product -> All Products). Connected to: consumeFlashToast() and boot().
   function flashToast(message, type = 'success') {
     try {
       sessionStorage.setItem('nihaya_admin_flash_toast', JSON.stringify({ message, type }));
     } catch {
-      // ignore storage errors
+
     }
   }
 
@@ -961,11 +928,11 @@
         toast(parsed.message, parsed.type || 'success');
       }
     } catch {
-      // ignore storage errors
+
     }
   }
 
-  /** Opens the shared modal overlay with the requested title, body HTML, footer, and size preset. */
+  // [FIND: MODAL DIALOG] What it does: Opens a reusable popup modal window (category, order, customer, inquiry, promo, banner) with backdrop and Escape-key close. Connected to: #modal-root in admin HTML pages.
   function openModal({ title, subtitle = '', bodyHTML = '', footerHTML = '', size = 'md' }) {
     const root = document.getElementById('modal-root');
     const box = document.getElementById('modal-box');
@@ -1007,6 +974,8 @@
   }
 
   let confirmCb = null;
+
+  // [FIND: CONFIRM DIALOG] What it does: Opens an "Are you sure?" confirmation popup before deleting items or toggling payments. Connected to: delete buttons and payment actions.
   function confirmDialog({ title, message, confirmLabel = 'Confirm', danger = true, onConfirm }) {
     document.getElementById('confirm-title').textContent = title;
     document.getElementById('confirm-message').textContent = message;
@@ -1041,7 +1010,6 @@
       return;
     }
 
-    // Never close the underlying modal while a confirmation dialog is open above it
     if (isConfirmOpen) return;
 
     const modalCloseTarget = e.target.closest('[data-modal-close]');
@@ -1066,7 +1034,7 @@
     closeModal();
   });
 
-  /** Renders a responsive pagination bar for server-paginated admin tables. */
+  // [FIND: PAGINATION UI] What it does: Builds Previous / page numbers / Next pagination controls for admin tables. Connected to: products, orders, customers, inquiries.
   function paginationHTML({ page = 1, totalPages = 1, total = 0, limit = 10, attr = 'data-page-num' } = {}) {
     if (total === 0) return '';
     const start = (page - 1) * limit + 1;
@@ -1139,13 +1107,9 @@
   };
 })();
 
-
-/* =========================================================
-   NIHAYA Admin - Dashboard Page Controller
-   ========================================================= */
-
 (function () {
-  /** Renders the Dashboard Overview page (Revenue, Weekly Orders, Visitors, Recent Orders, Alerts, Best Sellers, Stock Watch). */
+
+  // [FIND: DASHBOARD PAGE] What it does: Fetches GET /api/dashboard/overview and renders 30-day revenue hero, average order, visitors, alert cards, weekly orders bar chart, best sellers, and stock watch. Connected to: admin/dashboard.html and backend/server.js.
   async function renderDashboard(root) {
     const UI = window.NIHAYA.ui;
     const { dashboard } = window.NIHAYA.services;
@@ -1352,11 +1316,6 @@
   window.NIHAYA.pages.dashboard = renderDashboard;
 })();
 
-
-/* =========================================================
-   NIHAYA Admin - Products, Categories & Add/Edit Product
-   ========================================================= */
-
 (function () {
   const uiState = {
     catSearch: '',
@@ -1375,10 +1334,7 @@
     cachedCategories: [],
   };
 
-  /* -------------------------------------------------------
-     Categories Grid View (products.html)
-     ------------------------------------------------------- */
-  /** Renders the Products Categories grid with stock distribution bars and Add Category card. */
+  // [FIND: CATEGORIES PAGE] What it does: Renders the Product Categories grid in admin/products.html with search, status filter, Edit, and Delete buttons. Connected to: /api/categories in backend/server.js.
   async function renderProductsCategories(root, skipFetch = false) {
     const UI = window.NIHAYA.ui;
     const { products, categories } = window.NIHAYA.services;
@@ -1536,7 +1492,7 @@
     UI.refreshIcons();
   }
 
-  /** Opens the Figma Manage Category / New Category overlay with custom category picture upload. */
+  // [FIND: CATEGORY MODAL] What it does: Opens the Add/Edit Category modal with image upload, description, and Active/Hidden visibility selector. Connected to: POST/PUT /api/categories.
   function openCategoryModal(catId, root) {
     const UI = window.NIHAYA.ui;
     const V = window.NIHAYA.validators;
@@ -1735,10 +1691,7 @@
     });
   }
 
-  /* -------------------------------------------------------
-     All Products Table View (products.html?view=all)
-     ------------------------------------------------------- */
-  /** Renders the server-paginated, filterable, sortable All Products table. */
+  // [FIND: ALL PRODUCTS PAGE] What it does: Renders the All Products inventory table with search, category/stock/visibility filters, Export CSV, Show on Website toggle, Edit, and Delete. Connected to: admin/products.html and /api/products.
   async function renderProductsAll(root, skipFetch = false) {
     const UI = window.NIHAYA.ui;
     const { products, categories } = window.NIHAYA.services;
@@ -1965,7 +1918,6 @@
       })
     );
 
-    // Inline product visibility status update (Published / Hidden / Out of Stock)
     root.querySelectorAll('[data-vis-id]').forEach((select) => {
       select.addEventListener('change', async (e) => {
         const id = select.dataset.visId;
@@ -1986,10 +1938,7 @@
     UI.refreshIcons();
   }
 
-  /* -------------------------------------------------------
-     Add / Edit Product Page (add-product.html)
-     ------------------------------------------------------- */
-  /** Renders the Add/Edit Product form with image preview, specs, validation, and create/update/delete actions. */
+  // [FIND: ADD PRODUCT PAGE] What it does: Renders the Add/Edit Product form (name, SKU, category, brand, price, stock, description, Feature on homepage, dynamic specs, color tags, main image, gallery). Connected to: admin/add-product.html and POST/PUT /api/products.
   async function renderAddProduct(root) {
     const UI = window.NIHAYA.ui;
     const V = window.NIHAYA.validators;
@@ -2127,6 +2076,7 @@
       ],
     };
 
+    // [FIND: CATEGORY SPEC TEMPLATES] What it does: Picks the right technical spec inputs (e.g. RAM/Storage for Smartphones, Battery/Driver for Audio) based on chosen category. Connected to: renderAddProduct().
     function resolveSpecTemplate(categoryName) {
       const norm = String(categoryName || '').toLowerCase();
       if (norm.includes('phone') || norm.includes('mobile') || norm.includes('tablet')) return SPEC_TEMPLATES.cellphone;
@@ -2143,7 +2093,6 @@
         .replace(/\b\w/g, (c) => c.toUpperCase());
     }
 
-    /** Validates and reads an image file (PNG/JPG/WebP up to 5 MB) as a data URL. */
     function readImageFile(file, onLoaded) {
       if (!file) return;
       if (!file.type || !file.type.startsWith('image/')) {
@@ -2305,6 +2254,7 @@
       </div>
     `;
 
+    // [FIND: RENDER PRODUCT SPECS] What it does: Draws the category-specific technical specification input fields inside the Add/Edit Product form. Connected to: admin/add-product.html.
     function renderSpecFields(categoryName) {
       const container = document.getElementById('ap-spec-fields');
       const chip = document.getElementById('ap-spec-chip');
@@ -2344,6 +2294,7 @@
 
     renderSpecFields(selectedCategory);
 
+    // [FIND: PRODUCT COLORS INPUT] What it does: Displays the removable color chips (e.g. Black, Silver) on the Add/Edit Product page so buyers can choose a color. Connected to: admin/add-product.html and customer/product-detail.html.
     function renderColorTags() {
       const listEl = document.getElementById('ap-colors-list');
       const presetWrap = document.getElementById('ap-colors-presets');
@@ -2441,6 +2392,7 @@
     const visSelectEl = root.querySelector('#ap-visibility-status');
     const visHintEl = root.querySelector('#ap-visibility-hint');
 
+    // [FIND: SYNC PRODUCT VISIBILITY] What it does: Auto-updates the Visibility dropdown and Show on Website switch whenever stock hits 0 or is restocked. Connected to: renderAddProduct().
     function syncVisibilityUi() {
       if (showToggleBtn) showToggleBtn.classList.toggle('on', showOnWebsite);
       if (visSelectEl) visSelectEl.value = visibilityStatus;
@@ -2491,7 +2443,7 @@
 
     syncVisibilityUi();
 
-    /** Renders the main product picture dropzone with upload, drag-and-drop, replace, and remove controls. */
+    // [FIND: MAIN PRODUCT IMAGE UPLOAD] What it does: Renders the drag-and-drop main product image uploader and preview. Connected to: renderAddProduct().
     function renderMainDropzone() {
       const dz = document.getElementById('ap-dropzone');
       if (!dz) return;
@@ -2531,7 +2483,7 @@
       UI.refreshIcons();
     }
 
-    /** Renders the 3 interactive gallery slots with click-to-upload, drag-and-drop, preview, and remove. */
+    // [FIND: PRODUCT GALLERY SLOTS] What it does: Renders up to 5 extra product photo upload slots with remove buttons. Connected to: renderAddProduct().
     function renderGallerySlots() {
       const container = document.getElementById('ap-gallery-slots');
       if (!container) return;
@@ -2700,11 +2652,6 @@
   window.NIHAYA.pages['add-product'] = renderAddProduct;
 })();
 
-
-/* =========================================================
-   NIHAYA Admin - Customers Page & Figma Customer Overlay
-   ========================================================= */
-
 (function () {
   const uiState = {
     search: '',
@@ -2726,7 +2673,7 @@
     inqPagination: { page: 1, limit: 10, total: 0, totalPages: 1 },
   };
 
-  /** Renders the Customers & Inquiries page with server-side pagination, filtering, and sorting. */
+  // [FIND: CUSTOMERS PAGE] What it does: Renders both the Customers Directory tab and the Contact Us Inquiries tab with KPI cards, search, filters, and pagination. Connected to: admin/customers.html, /api/customers, /api/inquiries.
   async function renderCustomers(root, skipFetch = false) {
     const UI = window.NIHAYA.ui;
     const { customers, inquiries } = window.NIHAYA.services;
@@ -3022,14 +2969,13 @@
     UI.refreshIcons();
   }
 
-  /** Opens the Inquiry Details overlay with full message, status controls, reply link, and delete action. */
+  // [FIND: INQUIRY REPLY MODAL] What it does: Opens a customer Contact Us message modal, lets admin change status, and emails a reply directly to the customer. Connected to: POST /api/inquiries/:id/reply and backend/mailer.js.
   async function openInquiryModal(inq, root, { autoMarkRead = true } = {}) {
     const UI = window.NIHAYA.ui;
     const { inquiries } = window.NIHAYA.services;
 
     let current = Object.assign({}, inq);
 
-    // Automatically mark Unread inquiries as Read when first opened from the list (never when manually set to Unread)
     if (autoMarkRead && current.status === 'Unread') {
       try {
         current = await inquiries.updateStatus(current.id, 'Read');
@@ -3038,7 +2984,7 @@
         uiState.cachedInquirySummary.unreadCount = uiState.cachedInquiries.filter((x) => x.status === 'Unread').length;
         renderCustomers(root, true);
       } catch {
-        // Proceed showing modal even if background status update fails
+
       }
     }
 
@@ -3223,7 +3169,7 @@
     });
   }
 
-  /** Opens the Figma Customer Details overlay showing contact info, address, totals, and a View Orders button. */
+  // [FIND: CUSTOMER DETAIL MODAL] What it does: Shows a customer profile, contact info, total spend, and full order history table. Connected to: GET /api/customers/:id.
   async function openCustomerModal(custId) {
     const UI = window.NIHAYA.ui;
     const { customers } = window.NIHAYA.services;
@@ -3305,16 +3251,11 @@
   window.NIHAYA.pages.customers = renderCustomers;
 })();
 
-
-/* =========================================================
-   NIHAYA Admin - Marketing & Homepage Banner Page
-   ========================================================= */
-
 (function () {
   let cachedPromos = [];
   let cachedBanner = null;
 
-  /** Renders the Marketing page with active promotions, promotions table, and live Homepage Banner controls. */
+  // [FIND: MARKETING PAGE] What it does: Renders Promo Codes management and the Homepage Hero Banner preview card with click/view stats. Connected to: admin/marketing.html, /api/marketing/promotions, /api/marketing/banner.
   async function renderMarketing(root) {
     const UI = window.NIHAYA.ui;
     const { marketing } = window.NIHAYA.services;
@@ -3469,6 +3410,7 @@
     UI.refreshIcons();
   }
 
+  // [FIND: PROMO CODE MODAL] What it does: Opens Add/Edit Promotion modal (promo code, discount text, min spend, active status, date range) used by customers at Checkout. Connected to: POST/PUT /api/marketing/promotions.
   function openPromoModal(promoId, root) {
     const UI = window.NIHAYA.ui;
     const V = window.NIHAYA.validators;
@@ -3567,6 +3509,7 @@
     });
   }
 
+  // [FIND: HERO BANNER MODAL] What it does: Opens the Homepage Hero Banner editor modal (title, subtitle, button text/link, background image, active switch). Connected to: PUT /api/marketing/banner.
   function openBannerModal(root) {
     const UI = window.NIHAYA.ui;
     const V = window.NIHAYA.validators;
@@ -3627,11 +3570,6 @@
   window.NIHAYA.pages.marketing = renderMarketing;
 })();
 
-
-/* =========================================================
-   NIHAYA Admin - Orders Page & Figma Order Details Overlay
-   ========================================================= */
-
 (function () {
   const uiState = {
     search: '',
@@ -3655,7 +3593,7 @@
     pagination: { page: 1, limit: 10, total: 0, totalPages: 1 },
   };
 
-  /** Builds a readable item summary string from either `o.items` array or `o.item`. */
+  // [FIND: ORDER ITEMS SUMMARY] What it does: Formats ordered product names and colors into a short summary line for the Orders table. Connected to: renderOrders().
   function formatOrderItemsSummary(o) {
     if (Array.isArray(o?.items) && o.items.length > 0) {
       const first = o.items[0];
@@ -3667,7 +3605,7 @@
     return String(o?.item || 'No items');
   }
 
-  /** Renders the Orders page with server-side pagination, sorting, order status & payment status filters. */
+  // [FIND: ORDERS PAGE] What it does: Renders the Admin Orders table with KPI cards (Total, Pending Payment, Processing, Delivered/Completed), search, status filters, sorting, Export CSV, and View Order modal. Connected to: admin/orders.html and /api/orders.
   async function renderOrders(root, skipFetch = false) {
     const UI = window.NIHAYA.ui;
     const { orders } = window.NIHAYA.services;
@@ -3921,7 +3859,7 @@
     UI.refreshIcons();
   }
 
-  /** Handles toggling payment status with confirmation before verifying as Paid. */
+  // [FIND: VERIFY PAYMENT TOGGLE] What it does: Confirms before toggling an order between Payment Pending and Paid / Verified. Connected to: PATCH /api/orders/:id/payment-status.
   function requestPaymentToggle(order, onDone) {
     const UI = window.NIHAYA.ui;
     const { orders } = window.NIHAYA.services;
@@ -3958,7 +3896,7 @@
 
   let activeOrderModalReqId = 0;
 
-  /** Opens the Figma Order Details overlay with Items, Customer, Delivery, Payment, Warranty, and status updates. */
+  // [FIND: ORDER DETAIL MODAL] What it does: Shows full order details, QRPh proof viewer, Delivery vs Pickup status controls, tracking number, printable packing slip, and Done button that saves changes and sends one buyer email. Connected to: admin/orders.html and /api/orders/:id/*.
   async function openOrderModal(orderId) {
     const UI = window.NIHAYA.ui;
     const { orders } = window.NIHAYA.services;
@@ -4392,13 +4330,9 @@
   window.NIHAYA.pages.openOrderModal = openOrderModal;
 })();
 
-
-/* =========================================================
-   NIHAYA Admin - My Account Page Controller
-   ========================================================= */
-
 (function () {
-  /** Renders the My Account page for updating admin profile details, photo, and password. */
+
+  // [FIND: MY ACCOUNT PAGE] What it does: Renders Admin Profile form, Change Password form (with show/hide toggles), QRPh Payment Settings, and Shipping Fee + Store Pickup configuration. Connected to: admin/my-account.html, /api/account/*, /api/settings/payment.
   async function renderAccount(root) {
     const UI = window.NIHAYA.ui;
     const V = window.NIHAYA.validators;
@@ -4727,6 +4661,7 @@
       }
     });
 
+    // [FIND: QR IMAGE UPLOAD] What it does: Reads and validates an uploaded QRPh image file before saving to payment settings. Connected to: renderAccount().
     function readQrFile(file) {
       if (!file) return;
       if (!file.type || !file.type.startsWith('image/')) {
@@ -4745,6 +4680,7 @@
       reader.readAsDataURL(file);
     }
 
+    // [FIND: QR DROPZONE PREVIEW] What it does: Displays the uploaded QRPh image preview inside My Account Payment Settings. Connected to: renderAccount().
     function renderQrDropzone() {
       const dz = document.getElementById('qrph-dropzone');
       if (!dz) return;
@@ -4877,14 +4813,9 @@
   window.NIHAYA.pages.account = renderAccount;
 })();
 
-
-/* =========================================================
-   NIHAYA Admin - Auth Pages Controller
-   (login, forgot-password, forgot-username, reset-password)
-   ========================================================= */
-
 (function () {
-  /** Validates a post-login redirect target so only safe local admin pages are allowed. */
+
+  // [FIND: POST LOGIN REDIRECT] What it does: Safely picks the destination admin page after successful login (prevents open redirects). Connected to: initAuthPage().
   function resolvePostLoginUrl(rawNext) {
     if (!rawNext || typeof rawNext !== 'string') return './dashboard.html';
     const trimmed = rawNext.trim();
@@ -4895,13 +4826,12 @@
     return isSafeRelative ? trimmed : './dashboard.html';
   }
 
-  /** Initializes form validation and authService handlers for Entry, Login, and Account Recovery pages. */
+  // [FIND: LOGIN AND AUTH PAGES] What it does: Powers admin/login.html, forgot-password.html, forgot-username.html, and reset-password.html forms and show/hide password buttons. Connected to: /api/auth/* in backend/server.js.
   async function initAuthPage(authPage) {
     const auth = window.NIHAYA.auth;
     const UI = window.NIHAYA.ui;
     const V = window.NIHAYA.validators;
 
-    // Application entry point (index.html): check authentication first; default to login.html
     if (authPage === 'entry') {
       const verification = await auth.verifySession();
       window.location.replace(verification.authenticated ? './dashboard.html' : './login.html');
@@ -4919,7 +4849,6 @@
     });
 
     if (authPage === 'login') {
-      // Never auto-redirect unauthenticated users; clear any in-memory session state on login page
 
       document.getElementById('login-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -5072,33 +5001,25 @@
   window.NIHAYA.pages.initAuthPage = initAuthPage;
 })();
 
-
-/* =========================================================
-   NIHAYA Admin - Application Bootstrap & Shell Controller
-   ========================================================= */
-
 (function () {
   let hasBooted = false;
 
-  /** Main application entry point: enforces authentication, binds sidebar/topbar events, and renders the active HTML page. */
+  // [FIND: ADMIN APP STARTUP] What it does: Entry point on DOMContentLoaded: boots auth pages, or checks login session, syncs sidebar/topbar, binds logout/mobile drawer, and renders the active admin page. Connected to: all admin/*.html pages.
   async function boot() {
     if (hasBooted) return;
     hasBooted = true;
     const { auth, ui: UI, pages, services } = window.NIHAYA;
 
-    // 1. Entry & Auth pages (index, login, forgot-password, forgot-username, reset-password)
     const authPage = document.body?.dataset?.authPage;
     if (authPage) {
       await pages.initAuthPage(authPage);
       return;
     }
 
-    // 2. Protected route guard for all admin modules (dashboard, products, orders, customers, marketing, account)
-    // Note: Frontend guards prevent unauthenticated UI access only; the backend must enforce auth on all API endpoints.
     const shell = document.getElementById('app-shell');
     const pageRoot = document.getElementById('page-root');
     if (!shell || !pageRoot) return;
-    // Verify HttpOnly session cookie against the backend auth API before revealing admin UI
+
     const verification = await auth.verifySession();
     if (!verification.authenticated) {
       auth.redirectToLogin();
@@ -5125,7 +5046,7 @@
       mobileMenuBtn?.setAttribute('aria-expanded', 'false');
     }
 
-    /** Updates sidebar unread inquiry & pending order notification badges from /api/notifications/counts. */
+    // [FIND: SIDEBAR NOTIFICATION BADGES] What it does: Fetches unread inquiry and pending order counts and displays red badge numbers on the Admin sidebar. Connected to: GET /api/notifications/counts.
     async function syncSidebarBadges() {
       try {
         const counts = await services.notifications.getCounts();
@@ -5148,11 +5069,11 @@
         setBadge('customers', counts?.unreadInquiries, 'unread inquiry');
         setBadge('orders', counts?.pendingOrders, 'pending order');
       } catch {
-        // fail silently so navigation remains uninterrupted
+
       }
     }
 
-    /** Syncs topbar admin profile name, role, uploaded profile photo, and sidebar notification badges. */
+    // [FIND: TOPBAR AND SIDEBAR SYNC] What it does: Updates the Admin topbar title, user name, role, avatar initials, and active sidebar highlight. Connected to: boot() and My Account save.
     async function syncShell() {
       syncSidebarBadges();
       try {
@@ -5179,7 +5100,7 @@
           }
         }
       } catch {
-        // fallback silently if profile header fails
+
       }
     }
 
@@ -5194,6 +5115,7 @@
       account: 'My Account',
     };
 
+    // [FIND: ADMIN PAGE ROUTER] What it does: Reads data-page on the HTML <body> tag to know which admin page renderer to run. Connected to: refreshCurrentPage().
     function resolvePageKey() {
       const bodyPage = document.body?.dataset?.page || 'dashboard';
       const params = new URLSearchParams(window.location.search);
@@ -5203,6 +5125,7 @@
       return bodyPage;
     }
 
+    // [FIND: RENDER ACTIVE ADMIN PAGE] What it does: Calls the matching render function (Dashboard, Products, Add Product, Orders, Customers, Marketing, or My Account). Connected to: boot().
     function refreshCurrentPage(skipShellSync = false) {
       const key = resolvePageKey();
       const activeNav = key === 'products-all' || key === 'add-product' ? 'products' : key;
@@ -5226,7 +5149,6 @@
       UI.refreshIcons();
     }
 
-    // Mobile drawer bindings
     mobileMenuBtn?.addEventListener('click', () => {
       if (shell.classList.contains('mobile-open')) {
         closeMobile();
@@ -5250,7 +5172,6 @@
       }
     });
 
-    // Profile dropdown bindings
     profileBtn?.addEventListener('click', (e) => {
       e.stopPropagation();
       profilePopover?.classList.toggle('hidden');
@@ -5290,3 +5211,4 @@
 
   window.addEventListener('DOMContentLoaded', boot);
 })();
+

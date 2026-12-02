@@ -1,3 +1,8 @@
+// [FILE: customer/js/app.js] All frontend JavaScript for the NIHAYA Customer Storefront (Home, Shop, Product Detail, Search, Cart, 3-Step Checkout, Order Tracking, Contact Us).
+// QUICK CTRL+F: [FIND: CART STORAGE] [FIND: SHOP FILTERS] [FIND: QUICK COLOR PICKER] [FIND: ADD TO CART] [FIND: CART PAGE] [FIND: PROMO CODE] [FIND: CHECKOUT STEPS] [FIND: DELIVERY OR PICKUP] [FIND: QR PAYMENT] [FIND: PLACE ORDER] [FIND: ORDER TRACKING] [FIND: PRODUCT DETAIL] [FIND: HOMEPAGE] [FIND: CONTACT FORM]
+// Connected to: backend/server.js (/api/public/* endpoints) and all HTML files inside customer/.
+
+// [FIND: CUSTOMER API BASE] What it does: Detects the backend /api/public base URL automatically (localhost:3000 or current server origin). Connected to: backend/server.js.
 function resolveCustomerApiBase() {
   const override = window.__NIHAYA_ENV__?.API_BASE_URL;
   if (override) return String(override).replace(/\/+$/, "");
@@ -51,7 +56,7 @@ const API = {
   },
 };
 
-/** Resolves relative `/uploads/...` media paths returned by the shared backend. */
+// [FIND: CUSTOMER MEDIA URL] What it does: Converts relative /uploads/... paths into full image URLs for product cards, gallery, and QRPh code. Connected to: backend/uploads/.
 function resolveMediaUrl(url) {
   if (!url || typeof url !== "string") return "";
   const trimmed = url.trim();
@@ -61,7 +66,7 @@ function resolveMediaUrl(url) {
   return trimmed;
 }
 
-/** Normalizes a product record from the shared backend API for customer rendering. */
+// [FIND: NORMALIZE PRODUCT] What it does: Standardizes API product data (image URLs, gallery, colors, stock, rating) for storefront cards and detail views. Connected to: Shop, Home, Search, Product Detail.
 function normalizeProduct(p) {
   if (!p || typeof p !== "object") return null;
   const stock = Math.max(0, Number(p.stock) || 0);
@@ -93,8 +98,7 @@ function normalizeProduct(p) {
   };
 }
 
-// State Management
-
+// [FIND: CART STORAGE] What it does: Safely reads the customer shopping cart from browser localStorage (guards against corrupted data). Connected to: Cart, Checkout, and navbar badge.
 function loadStoredCart() {
   const isCleaned = localStorage.getItem("nihaya_cart_cleaned");
   if (!isCleaned) {
@@ -117,14 +121,17 @@ function loadStoredCart() {
   return [];
 }
 
+// [FIND: SAVE CART] What it does: Saves the updated shopping cart array back into browser localStorage. Connected to: addToCart, quantity controls, remove buttons.
 function saveCart(items) {
   localStorage.setItem("nihaya_cart", JSON.stringify(items));
 }
 
+// [FIND: MULTI COLOR CART KEY] What it does: Builds a unique key combining productId + selected color so a buyer can add multiple colors of the same product as separate cart lines. Connected to: addToCart and renderCartPage.
 function getCartItemKey(id, color = "") {
   return `${String(id || "")}::${String(color || "").trim().toLowerCase()}`;
 }
 
+// [FIND: TOTAL PRODUCT QTY IN CART] What it does: Sums total quantity of a product across all selected colors in the cart so combined qty never exceeds available stock. Connected to: addToCart and cart quantity buttons.
 function getCartQtyForProduct(productId, excludeKey = null) {
   const pid = String(productId || "");
   return AppState.cart.items.reduce((sum, item) => {
@@ -177,14 +184,12 @@ const AppState = {
   },
 };
 
-// Utility Functions
-
-// Format number as Philippine Peso currency (PHP)
+// [FIND: FORMAT PESO] What it does: Formats numbers into Philippine Peso format (e.g. ₱1,299.00). Connected to: all customer pages.
 function formatCurrency(amount) {
   return "₱" + Number(amount || 0).toLocaleString("en-PH");
 }
 
-// Generic fetch wrapper for shared backend API calls
+// [FIND: CUSTOMER API FETCH] What it does: Sends JSON requests to backend/server.js /api/public/* routes and throws clear error messages on failure. Connected to: backend/server.js.
 async function apiRequest(url, options = {}) {
   const response = await fetch(url, {
     headers: {
@@ -212,7 +217,7 @@ async function apiRequest(url, options = {}) {
   return payload;
 }
 
-// Escape text before injecting into innerHTML to prevent XSS
+// [FIND: HTML ESCAPE] What it does: Escapes untrusted text before inserting into HTML strings to prevent XSS. Connected to: all storefront renderers.
 function escapeHtml(value) {
   return String(value ?? "")
     .replace(/&/g, "&amp;")
@@ -222,7 +227,6 @@ function escapeHtml(value) {
     .replace(/'/g, "&#39;");
 }
 
-// Product Service — Fetches live published products exclusively from the shared backend database
 const ProductService = {
   cache: new Map(),
 
@@ -269,8 +273,7 @@ const ProductService = {
   },
 };
 
-// Navigation
-
+// [FIND: NAVBAR AND MOBILE MENU] What it does: Highlights the active page link and toggles the mobile hamburger navigation drawer. Connected to: all customer/*.html headers.
 function initNavigation() {
   const toggle = document.querySelector(".nav__toggle");
   const nav = document.querySelector(".nav");
@@ -282,7 +285,6 @@ function initNavigation() {
       nav.classList.toggle("nav--open");
     });
 
-    // Close nav on link click (mobile)
     nav.querySelectorAll(".nav__link").forEach((link) => {
       link.addEventListener("click", () => {
         toggle.classList.remove("active");
@@ -290,7 +292,6 @@ function initNavigation() {
       });
     });
 
-    // Close nav when clicking outside
     document.addEventListener("click", (e) => {
       if (!nav.contains(e.target) && !toggle.contains(e.target)) {
         toggle.classList.remove("active");
@@ -300,7 +301,7 @@ function initNavigation() {
   }
 }
 
-// Update cart count badge in navbar using total item quantity across all cart lines
+// [FIND: NAVBAR CART COUNT] What it does: Calculates total item quantity across the cart for the header Cart badge. Connected to: updateCartCount().
 function getTotalCartQuantity() {
   return (AppState.cart.items || []).reduce(
     (sum, item) => sum + Math.max(1, Number(item?.quantity) || 1),
@@ -308,6 +309,7 @@ function getTotalCartQuantity() {
   );
 }
 
+// [FIND: UPDATE CART BADGE] What it does: Updates the red Cart counter badge in the top navigation bar. Connected to: all customer pages.
 function updateCartCount() {
   const totalQty = getTotalCartQuantity();
   const cartLinks = document.querySelectorAll(".nav__cart-count");
@@ -325,16 +327,13 @@ function updateCartCount() {
   });
 }
 
-// Shop Page Functions
-
-// Filter, sort, paginate, and render shop products
+// [FIND: SHOP FILTERS] What it does: Filters and sorts products by category, search text, price range, brands, rating, stock, and pagination, then re-renders the grid. Connected to: customer/shop.html.
 function applyShopFilters() {
   const productsContainer = document.querySelector(".products");
   if (!productsContainer) return;
 
   let filtered = [...AppState.shop.products];
 
-  // 1. Filter by category
   if (AppState.shop.activeCategory && AppState.shop.activeCategory !== "all") {
     const activeCat = AppState.shop.activeCategory.toLowerCase();
     filtered = filtered.filter(
@@ -345,7 +344,6 @@ function applyShopFilters() {
     );
   }
 
-  // 2. Filter by search query
   if (AppState.shop.searchQuery.trim()) {
     const q = AppState.shop.searchQuery.toLowerCase().trim();
     filtered = filtered.filter(
@@ -356,12 +354,10 @@ function applyShopFilters() {
     );
   }
 
-  // 3. Filter by stock
   if (AppState.shop.filterStockOnly) {
     filtered = filtered.filter((p) => p.inStock);
   }
 
-  // 4. Filter by max price
   if (
     AppState.shop.filterPriceMax !== null &&
     !isNaN(AppState.shop.filterPriceMax)
@@ -369,7 +365,6 @@ function applyShopFilters() {
     filtered = filtered.filter((p) => p.price <= AppState.shop.filterPriceMax);
   }
 
-  // 5. Sort
   switch (AppState.shop.sortBy) {
     case "price-low":
       filtered.sort((a, b) => a.price - b.price);
@@ -386,7 +381,6 @@ function applyShopFilters() {
       break;
   }
 
-  // Update total pages & clamp current page
   const totalItems = filtered.length;
   const pageSize = AppState.shop.pageSize;
   AppState.shop.totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
@@ -397,7 +391,6 @@ function applyShopFilters() {
     AppState.shop.currentPage = 1;
   }
 
-  // Update subtitle
   const startIdx = (AppState.shop.currentPage - 1) * pageSize;
   const pageItems = filtered.slice(startIdx, startIdx + pageSize);
   const subtitle = document.querySelector(".title-row__subtitle");
@@ -405,14 +398,12 @@ function applyShopFilters() {
     subtitle.textContent = `Showing ${pageItems.length} of ${totalItems} items`;
   }
 
-  // Render product grid
   renderProductGrid(pageItems);
 
-  // Render pagination controls
   renderPagination(AppState.shop.totalPages, AppState.shop.currentPage);
 }
 
-// Render product cards into grid container
+// [FIND: PRODUCT CARDS GRID] What it does: Renders product cards (image, title, price, rating, color count, Add to Cart button, out-of-stock state) on Shop, Home, and Search pages. Connected to: customer/shop.html, index.html, search.html.
 function renderProductGrid(items, container = null) {
   const productsContainer = container || document.querySelector(".products");
   if (!productsContainer) return;
@@ -468,12 +459,10 @@ function renderProductGrid(items, container = null) {
 
   productsContainer.innerHTML = html;
 
-  // Re-attach event listeners to new cards
   initAddToCartButtons();
   initProductCardLinks();
 }
 
-// Reset all shop filters to default state
 window.resetShopFilters = function () {
   AppState.shop.activeCategory = "all";
   AppState.shop.searchQuery = "";
@@ -482,20 +471,16 @@ window.resetShopFilters = function () {
   AppState.shop.filterStockOnly = false;
   AppState.shop.filterPriceMax = null;
 
-  // Reset category chips UI
   document.querySelectorAll(".chip[data-category]").forEach((c) => {
     c.classList.toggle("chip--active", c.dataset.category === "all");
   });
 
-  // Reset search field UI
   const searchInput = document.querySelector(".search-field");
   if (searchInput) searchInput.value = "";
 
-  // Reset sort UI
   const sortSelect = document.querySelector(".sort-select");
   if (sortSelect) sortSelect.value = "best-selling";
 
-  // Reset filter modal inputs and active button styling
   const stockCheckbox = document.getElementById("filter-stock-only");
   if (stockCheckbox) stockCheckbox.checked = false;
   const priceMaxInput = document.getElementById("filter-price-max");
@@ -509,7 +494,7 @@ window.resetShopFilters = function () {
   applyShopFilters();
 };
 
-// Render pagination controls and page numbers
+// [FIND: SHOP PAGINATION] What it does: Draws page number buttons below the Shop product grid. Connected to: customer/shop.html.
 function renderPagination(totalPages, currentPage) {
   const pagination = document.querySelector(".pagination");
   if (!pagination) return;
@@ -531,7 +516,7 @@ function renderPagination(totalPages, currentPage) {
   initPagination();
 }
 
-// Initialize category chip filtering
+// [FIND: CATEGORY FILTER CHIPS] What it does: Wires click events on category chips (All, Smartphones, Audio, etc.) on the Shop page. Connected to: customer/shop.html.
 function initCategoryChips() {
   const chips = document.querySelectorAll(".chip[data-category]");
   chips.forEach((chip) => {
@@ -552,7 +537,7 @@ function initCategoryChips() {
   });
 }
 
-// Initialize search functionality
+// [FIND: SHOP SEARCH BAR] What it does: Handles live search typing and Enter-key submission in the Shop search input. Connected to: customer/shop.html.
 function initSearch() {
   const searchField = document.querySelector(".search-field");
   const searchBtn = document.querySelector(".search-btn");
@@ -588,7 +573,7 @@ function initSearch() {
   }
 }
 
-// Initialize sorting dropdown handler
+// [FIND: SHOP SORT DROPDOWN] What it does: Sorts Shop products by Featured, Price Low-High, Price High-Low, Rating, or Newest. Connected to: customer/shop.html.
 function initSort() {
   const sortSelect = document.querySelector(".sort-select");
   if (sortSelect) {
@@ -600,12 +585,11 @@ function initSort() {
   }
 }
 
-// Initialize filter button (interactive filter popover modal)
+// [FIND: SHOP FILTER MODAL] What it does: Controls the popup Filters modal (Price range, Brand checkboxes, Rating, Availability, Apply, and Reset Filters). Connected to: customer/shop.html.
 function initFilterModal() {
   const filterBtn = document.querySelector(".filter-btn");
   if (!filterBtn) return;
 
-  // Check if modal already exists
   let modal = document.getElementById("filter-modal");
   if (!modal) {
     modal = document.createElement("div");
@@ -639,7 +623,6 @@ function initFilterModal() {
     `;
     document.body.appendChild(modal);
 
-    // Modal listeners
     const closeBtn = modal.querySelector(".filter-modal-close");
     const applyBtn = modal.querySelector("#filter-apply-btn");
     const resetBtn = modal.querySelector("#filter-reset-btn");
@@ -688,7 +671,7 @@ function initFilterModal() {
   });
 }
 
-// Initialize pagination
+// [FIND: PAGINATION CLICKS] What it does: Handles Previous, Next, and page number button clicks on the Shop page. Connected to: customer/shop.html.
 function initPagination() {
   document.querySelectorAll(".pagination__btn").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -708,7 +691,6 @@ function initPagination() {
 
       applyShopFilters();
 
-      // Scroll smoothly back to top of shop
       const shopCard = document.querySelector(".card");
       if (shopCard) {
         shopCard.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -717,8 +699,7 @@ function initPagination() {
   });
 }
 
-// Add to cart handler
-// Global Notification
+// [FIND: CUSTOMER TOAST] What it does: Displays slide-in notifications (e.g. "Added to Cart" with View Cart link, or stock/error alerts). Connected to: all customer pages.
 function showToast(title, desc = "", actionText = null, actionHref = null) {
   let container = document.querySelector(".toast-container");
   if (!container) {
@@ -778,6 +759,7 @@ const CUSTOMER_COLOR_SWATCH_MAP = {
   starlight: "#f3f0e6",
 };
 
+// [FIND: COLOR SWATCH HEX] What it does: Maps color names like "Midnight Blue" or "Silver" to swatch hex colors for the buyer UI. Connected to: color picker modal and product detail page.
 function resolveCustomerColorHex(name) {
   const lower = String(name || "").trim().toLowerCase();
   if (CUSTOMER_COLOR_SWATCH_MAP[lower]) return CUSTOMER_COLOR_SWATCH_MAP[lower];
@@ -787,7 +769,7 @@ function resolveCustomerColorHex(name) {
   return "";
 }
 
-// Quick color picker modal when clicking Add to Cart on a multi-color product card
+// [FIND: QUICK COLOR PICKER] What it does: Opens a quick popup modal to choose a product color when clicking Add to Cart on a multi-color product card. Connected to: Shop, Home, Search product cards.
 function openQuickColorPickerModal(product, triggerButton) {
   document.getElementById("quick-color-modal")?.remove();
 
@@ -920,7 +902,7 @@ function openQuickColorPickerModal(product, triggerButton) {
   });
 }
 
-// Add or remove item from cart
+// [FIND: ADD TO CART] What it does: Checks live stock (capping at available stock and max 99), opens color picker if needed, adds/increments item in localStorage cart, and updates navbar badge. Connected to: product cards and product-detail.html.
 async function addToCart(productId, button) {
   let product = ProductService.find(productId);
   if (!product && productId) {
@@ -948,7 +930,7 @@ async function addToCart(productId, button) {
   );
 
   if (existingIdx > -1) {
-    // Remove if already added
+
     AppState.cart.items.splice(existingIdx, 1);
     AppState.cart.selectedIds.delete(cartKey);
     button.classList.remove("btn--added");
@@ -956,7 +938,7 @@ async function addToCart(productId, button) {
     button.textContent = "Add to Cart";
     showToast("Removed from cart", product.name);
   } else {
-    // Add to cart
+
     AppState.cart.items.push({
       id: String(product.id),
       name: product.name,
@@ -984,7 +966,7 @@ async function addToCart(productId, button) {
   updateCartCount(AppState.cart.items.length);
 }
 
-// Initialize Add to Cart button handlers across cards
+// [FIND: BIND ADD TO CART] What it does: Attaches click handlers to all Add to Cart buttons on the page. Connected to: renderProductGrid().
 function initAddToCartButtons() {
   document.querySelectorAll(".btn--add-to-cart").forEach((btn) => {
     btn.onclick = (e) => {
@@ -997,9 +979,7 @@ function initAddToCartButtons() {
   });
 }
 
-// Cart Page Functions
-
-// Sync cached localStorage cart items against live backend product prices, stock, and availability
+// [FIND: LIVE CART SYNC] What it does: Refreshes cart item prices, names, images, and stock against the live backend so deleted/out-of-stock/repriced items stay accurate. Connected to: customer/cart.html and customer/checkout.html.
 async function syncCartWithLiveProducts({ notifyOnChange = true } = {}) {
   if (!Array.isArray(AppState.cart.items) || AppState.cart.items.length === 0) {
     return false;
@@ -1114,7 +1094,7 @@ async function syncCartWithLiveProducts({ notifyOnChange = true } = {}) {
   return changed;
 }
 
-// Render dynamic cart items from AppState.cart.items
+// [FIND: CART PAGE] What it does: Renders all cart items with checkboxes, color pill, price, quantity +/- controls, remove button, and redirects to cart-empty.html if empty. Connected to: customer/cart.html.
 function renderCartPage() {
   const container = document.querySelector(".cart-items");
   if (!container) return;
@@ -1188,7 +1168,7 @@ function renderCartPage() {
   updateOrderSummary();
 }
 
-// Initialize checkbox toggling (click + keyboard Space/Enter + aria-checked sync)
+// [FIND: CART SELECT CHECKBOXES] What it does: Handles Select All and individual item checkboxes on the Cart page to decide which items go to Checkout. Connected to: customer/cart.html.
 function initCheckboxes() {
   document.querySelectorAll(".checkbox").forEach((checkbox) => {
     const toggle = () => {
@@ -1197,7 +1177,6 @@ function initCheckboxes() {
       const isChecked = checkbox.classList.contains("checkbox--checked");
       checkbox.setAttribute("aria-checked", String(isChecked));
 
-      // If this is "select all"
       if (checkbox.closest(".select-all")) {
         AppState.cart.items.forEach((item) => {
           item.selected = item.unavailable ? false : isChecked;
@@ -1237,7 +1216,7 @@ function initCheckboxes() {
   });
 }
 
-// Initialize quantity controls
+// [FIND: CART QUANTITY BUTTONS] What it does: Handles + and - quantity buttons on Cart items while enforcing live stock and max 99 limits. Connected to: customer/cart.html.
 function initQuantityControls() {
   document.querySelectorAll(".quantity-control").forEach((control) => {
     const minusBtn = control.querySelector(
@@ -1302,7 +1281,7 @@ function initQuantityControls() {
   });
 }
 
-// Initialize remove item buttons
+// [FIND: CART REMOVE ITEM] What it does: Removes an item from the cart, updates totals/badge, and redirects to cart-empty.html if the last item was removed. Connected to: customer/cart.html.
 function initRemoveButtons() {
   document.querySelectorAll(".cart-item__remove").forEach((btn) => {
     btn.onclick = () => {
@@ -1353,7 +1332,7 @@ function initRemoveButtons() {
   });
 }
 
-// Recalculate subtotal, shipping fee, and total in cart summary
+// [FIND: CART ORDER SUMMARY] What it does: Recalculates Cart subtotal, shipping fee (with free pickup hint), and total for selected items. Connected to: customer/cart.html.
 function updateOrderSummary() {
   const selectedItems = AppState.cart.items.filter((i) => i.selected);
   const selectedCount = selectedItems.length;
@@ -1423,7 +1402,7 @@ function updateOrderSummary() {
   }
 }
 
-// Validate and apply a promo code via the server-authoritative promotions API
+// [FIND: PROMO CODE CHECKOUT] What it does: Sends the customer-typed promo code to POST /api/public/promotions/validate and applies the discount or free shipping to checkout totals. Connected to: customer/checkout.html and backend/server.js.
 async function applyCheckoutPromoCode(rawCode, { silent = false } = {}) {
   const code = String(rawCode || "").trim().toUpperCase();
   if (!code) {
@@ -1473,7 +1452,7 @@ async function applyCheckoutPromoCode(rawCode, { silent = false } = {}) {
   }
 }
 
-// Render order summary items and totals on checkout page
+// [FIND: CHECKOUT ORDER SUMMARY] What it does: Renders the right-hand Order Summary panel on Checkout (selected items, color, promo code input, subtotal, promo discount, shipping, and grand total). Connected to: customer/checkout.html.
 function renderCheckoutSummary() {
   const summaryContainer = document.querySelector(
     "#checkout-step-2 .order-summary",
@@ -1614,7 +1593,7 @@ function renderCheckoutSummary() {
   }
 }
 
-// Redirect to empty cart page if no items remain
+// [FIND: EMPTY CART REDIRECT] What it does: Uses location.replace() to redirect empty carts to cart-empty.html cleanly without trapping the browser Back button. Connected to: customer/cart.html and customer/checkout.html.
 function checkEmptyCart() {
   const items = document.querySelectorAll(".cart-item");
   if (items.length === 0) {
@@ -1622,14 +1601,11 @@ function checkEmptyCart() {
   }
 }
 
-// Checkout Page Functions (Step 1: Email -> Step 2: Delivery & Payment)
-
-// Validate customer email format using regex
 function isValidEmail(email) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 }
 
-// Initialize 2-step checkout flow (Step 1 email gate -> Step 2 delivery/payment)
+// [FIND: CHECKOUT STEPS] What it does: Manages the 3-step Checkout wizard (Step 1 Shipping/Pickup -> Step 2 Payment Method -> Step 3 QRPh Scan & Proof Upload) and step validation. Connected to: customer/checkout.html.
 function initCheckoutFlow() {
   const step1Card = document.getElementById("checkout-step-1");
   const step2Card = document.getElementById("checkout-step-2");
@@ -1643,7 +1619,6 @@ function initCheckoutFlow() {
 
   if (!step1Card || !step2Card) return;
 
-  // Restore existing email from state / storage if available
   const savedEmail =
     sessionStorage.getItem("nihaya_customer_email") ||
     AppState.checkout.formData.email ||
@@ -1652,7 +1627,6 @@ function initCheckoutFlow() {
     emailInput.value = savedEmail;
   }
 
-  // Clear email error on input
   if (emailInput) {
     emailInput.addEventListener("input", () => {
       emailGroup?.classList.remove("has-error");
@@ -1665,7 +1639,6 @@ function initCheckoutFlow() {
     });
   }
 
-  // Continue to Step 2
   if (btnContinue) {
     btnContinue.addEventListener("click", () => {
       const emailValue = emailInput?.value.trim() || "";
@@ -1689,14 +1662,12 @@ function initCheckoutFlow() {
         displayEmail.textContent = emailValue;
       }
 
-      // Transition to Step 2
       step1Card.style.display = "none";
       step2Card.style.display = "block";
       window.scrollTo({ top: 0, behavior: "smooth" });
     });
   }
 
-  // Back to Step 1
   const goBackToStep1 = () => {
     step2Card.style.display = "none";
     step1Card.style.display = "block";
@@ -1708,7 +1679,7 @@ function initCheckoutFlow() {
   if (btnEditEmail) btnEditEmail.addEventListener("click", goBackToStep1);
 }
 
-// Initialize payment method selection
+// [FIND: PAYMENT METHOD SELECT] What it does: Lets the buyer select QRPh payment method on Checkout Step 2 before proceeding to Step 3. Connected to: customer/checkout.html.
 function initPaymentOptions() {
   const proofPaymentLabel = document.getElementById("proof-payment-label");
   const paymentSection = document.getElementById("payment-method-section");
@@ -1742,14 +1713,13 @@ function initPaymentOptions() {
   });
 }
 
-// Proof of payment upload (click, drag-and-drop, preview & validation)
 const PROOF_ALLOWED_TYPES = [
   "image/png",
   "image/jpeg",
   "image/webp",
   "application/pdf",
 ];
-const PROOF_MAX_BYTES = 5 * 1024 * 1024; // 5 MB
+const PROOF_MAX_BYTES = 5 * 1024 * 1024;
 
 function setProofError(message) {
   const dropzone = document.getElementById("proof-dropzone");
@@ -1766,6 +1736,7 @@ function setProofError(message) {
   }
 }
 
+// [FIND: VALIDATE PROOF UPLOAD] What it does: Verifies that a valid PNG, JPG, WebP, or PDF payment receipt under 5MB is attached before placing the order. Connected to: customer/checkout.html Step 3.
 function validateProofOfPayment() {
   const fileInput = document.getElementById("proof-of-payment-input");
   if (!fileInput) return true;
@@ -1779,6 +1750,7 @@ function validateProofOfPayment() {
   return true;
 }
 
+// [FIND: PROOF OF PAYMENT UPLOAD] What it does: Handles file selection, drag-and-drop, image/PDF preview, and removal for the customer payment receipt on Step 3. Connected to: customer/checkout.html.
 function initProofOfPayment() {
   const fileInput = document.getElementById("proof-of-payment-input");
   const dropzone = document.getElementById("proof-dropzone");
@@ -1866,7 +1838,7 @@ function initProofOfPayment() {
   removeBtn?.addEventListener("click", clearFile);
 }
 
-// Validate individual form field
+// [FIND: CHECKOUT FIELD VALIDATION] What it does: Validates individual checkout inputs (name, email, phone, address, city, postal code) and shows inline error hints. Connected to: customer/checkout.html Step 1.
 function validateField(field) {
   const group = field.closest(".form-group");
   const value = field.value.trim();
@@ -1894,7 +1866,6 @@ function validateField(field) {
   return valid;
 }
 
-// Default QR Ph / InstaPay & fulfillment settings (overridden live from GET /api/public/payment-settings)
 const DEFAULT_QRPH_SETTINGS = {
   methodLabel: "QR Ph / InstaPay",
   accountName: "NIHAYA Cellphone & Accessories",
@@ -1923,6 +1894,7 @@ function getCheckoutTotalText() {
   );
 }
 
+// [FIND: ACTIVE PAYMENT SETTINGS] What it does: Returns the live Admin-configured QRPh merchant details, shipping fee, and Store Pickup settings (or safe defaults). Connected to: /api/public/payment-settings.
 function getActivePaymentSettings() {
   const remote = AppState.checkout.paymentSettings || {};
   const rawFee = Number(remote.shippingFee);
@@ -1951,12 +1923,14 @@ function getActivePaymentSettings() {
   };
 }
 
+// [FIND: SHIPPING FEE CALCULATION] What it does: Returns 0 for Store Pickup or the configured flat shipping fee for Home Delivery. Connected to: Cart and Checkout summaries.
 function getActiveShippingFee() {
   if (AppState.checkout.deliveryMethod === "pickup") return 0;
   const settings = getActivePaymentSettings();
   return Math.max(0, Number(settings.shippingFee) || 0);
 }
 
+// [FIND: DELIVERY OR PICKUP UI] What it does: Switches Checkout Step 1 between Home Delivery address fields and Store Pickup location/hours/instructions card, updating shipping fee live. Connected to: customer/checkout.html.
 function syncDeliveryMethodUI() {
   const settings = getActivePaymentSettings();
   if (!settings.pickupEnabled && AppState.checkout.deliveryMethod === "pickup") {
@@ -2022,6 +1996,7 @@ function syncDeliveryMethodUI() {
   }
 }
 
+// [FIND: DELIVERY OR PICKUP TOGGLE] What it does: Wires click events on the Home Delivery and Store Pickup radio cards on Checkout Step 1. Connected to: customer/checkout.html.
 function initDeliveryOptions() {
   const options = document.querySelectorAll(".fulfillment-option[data-delivery]");
   if (!options.length) return;
@@ -2046,7 +2021,7 @@ function initDeliveryOptions() {
   syncDeliveryMethodUI();
 }
 
-// Fetch live QRPh, shipping & store pickup settings configured in Admin My Account
+// [FIND: LOAD PAYMENT SETTINGS] What it does: Fetches GET /api/public/payment-settings on Cart and Checkout load so live QRPh and pickup rules take effect immediately. Connected to: backend/server.js.
 async function loadPaymentSettings() {
   try {
     const data = await apiRequest(API.checkout.paymentSettings());
@@ -2067,10 +2042,11 @@ async function loadPaymentSettings() {
       }
     }
   } catch {
-    // Keep default fallback if backend is temporarily unreachable
+
   }
 }
 
+// [FIND: QR PAYMENT TIMER] What it does: Runs the 15-minute checkout payment countdown timer and displays an expiry notice with refresh option when it reaches 00:00. Connected to: customer/checkout.html Step 3.
 function startPaymentCountdown() {
   const timerEl = document.getElementById("payment-countdown");
   if (!timerEl) return;
@@ -2105,7 +2081,7 @@ function startPaymentCountdown() {
   }, 1000);
 }
 
-// Save a clean downloadable QR slip PNG (falls back to raw QR image if canvas export is blocked)
+// [FIND: SAVE QR IMAGE] What it does: Draws the merchant QRPh code and exact order total onto an HTML canvas (preserving aspect ratio) and downloads it as a PNG for banking apps. Connected to: Save QR button on customer/checkout.html.
 function savePaymentQRCode() {
   const settings = getActivePaymentSettings();
   const img = document.getElementById("payment-qr-img");
@@ -2165,7 +2141,7 @@ function savePaymentQRCode() {
       showToast("QR code saved", "Upload it in your e-wallet's QR scanner.");
       return;
     } catch (err) {
-      // Fallback for file:// tainted canvas restriction
+
     }
   }
 
@@ -2176,7 +2152,7 @@ function savePaymentQRCode() {
   showToast("QR code saved", "Upload it in your e-wallet's QR scanner.");
 }
 
-// Populate Step 3 with live QRPh settings, order total, and optional payment countdown
+// [FIND: QR PAYMENT STEP] What it does: Populates Checkout Step 3 with the merchant name, QRPh image, exact peso total, and starts the payment countdown timer. Connected to: customer/checkout.html.
 function renderPaymentStep({ startTimer = true } = {}) {
   const settings = getActivePaymentSettings();
   const totalText = getCheckoutTotalText();
@@ -2218,7 +2194,7 @@ function renderPaymentStep({ startTimer = true } = {}) {
   }
 }
 
-// Initialize Step 3 controls (Copy amount, Save QR, Enlarge QR modal, Back, Confirm)
+// [FIND: PAYMENT STEP CONTROLS] What it does: Wires the Save QR button, Refresh QR button, and Back to Payment Method button on Checkout Step 3. Connected to: customer/checkout.html.
 function initPaymentStep() {
   const step2Card = document.getElementById("checkout-step-2");
   const step3Card = document.getElementById("checkout-step-3");
@@ -2291,7 +2267,7 @@ function initPaymentStep() {
   }
 }
 
-// Validate checkout delivery form (Step 2)
+// [FIND: VALIDATE STEP 1 FORM] What it does: Validates all required customer contact and shipping (or pickup) fields before advancing to Step 2. Connected to: customer/checkout.html.
 function validateCheckoutForm() {
   let isValid = true;
   const isPickup = AppState.checkout.deliveryMethod === "pickup";
@@ -2326,7 +2302,6 @@ function validateCheckoutForm() {
   return isValid;
 }
 
-// Initialize form validation on input and blur
 function initFormValidation() {
   const requiredFields = document.querySelectorAll(
     "#checkout-step-2 [data-required]",
@@ -2346,7 +2321,6 @@ function initFormValidation() {
   });
 }
 
-// Step 2 -> Step 3: Validate delivery form and show designated payment QR/details
 function placeOrder() {
   if (!validateCheckoutForm()) {
     return;
@@ -2365,7 +2339,7 @@ function placeOrder() {
   submitPaymentAndOrder();
 }
 
-// Helper: read an uploaded File as a data URL for backend JSON submission
+// [FIND: READ FILE BASE64] What it does: Converts the uploaded payment receipt file into a base64 data URL for POST /api/public/orders. Connected to: submitPaymentAndOrder().
 function readFileAsDataUrl(file) {
   return new Promise((resolve) => {
     if (!file) return resolve("");
@@ -2376,7 +2350,7 @@ function readFileAsDataUrl(file) {
   });
 }
 
-// Step 3: Validate proof of payment and submit order to the shared backend database
+// [FIND: PLACE ORDER] What it does: Submits the checkout form, selected items/colors, delivery/pickup info, promo code, and payment receipt to POST /api/public/orders, clears ordered items from cart, and opens order-confirmation.html. Connected to: customer/checkout.html and backend/server.js.
 async function submitPaymentAndOrder() {
   if (!validateProofOfPayment()) {
     return;
@@ -2429,7 +2403,6 @@ async function submitPaymentAndOrder() {
       })),
     };
 
-    // Reuse one idempotency key per checkout attempt to prevent duplicate orders on retries/double-clicks
     if (!AppState.checkout.idempotencyKey) {
       AppState.checkout.idempotencyKey =
         "ord_" +
@@ -2464,7 +2437,6 @@ async function submitPaymentAndOrder() {
     AppState.checkout.promo = null;
     AppState.checkout.promoError = "";
 
-    // Remove only the items that were checked out, keeping any unselected items in the cart
     const orderedKeys = new Set(
       itemsToOrder.map((i) => getCartItemKey(i.id, i.color)),
     );
@@ -2494,7 +2466,6 @@ async function submitPaymentAndOrder() {
   }
 }
 
-// Attach click handler to Place Order button
 function initPlaceOrder() {
   const placeOrderBtn = document.querySelector('[data-action="place-order"]');
   if (placeOrderBtn) {
@@ -2505,8 +2476,7 @@ function initPlaceOrder() {
   }
 }
 
-// Order Confirmation Page — Fetches live Order Status & Payment Status from shared backend
-
+// [FIND: ORDER TRACKING PAGE] What it does: Fetches GET /api/public/orders/:id?token=... to display live order/payment status, delivery vs pickup progress bar, tracking number, and items. Connected to: customer/order-confirmation.html.
 async function initOrderConfirmation() {
   const params = new URLSearchParams(window.location.search);
   const urlOrderId = (params.get("id") || "").trim();
@@ -2537,7 +2507,6 @@ async function initOrderConfirmation() {
   const payEl = document.getElementById("confirm-payment-method");
   const totalEl = document.getElementById("confirm-total");
 
-  // Populate cached details immediately when matching sessionStorage exists
   if (savedOrder && (!urlOrderId || savedOrder.orderId === urlOrderId)) {
     if (numEl) numEl.textContent = savedOrder.orderNumber || "—";
     if (statusEl) statusEl.textContent = savedOrder.status || "Pending";
@@ -2562,7 +2531,6 @@ async function initOrderConfirmation() {
     if (numEl) numEl.textContent = `#${urlOrderId}`;
   }
 
-  // Sync live order & payment status from the shared database using the order's secret trackingToken
   if (orderId && trackingToken) {
     try {
       const live = await apiRequest(
@@ -2607,9 +2575,6 @@ async function initOrderConfirmation() {
   }
 }
 
-// Search Page Functions
-
-// Clear recent search chips on search page
 function initClearRecentSearches() {
   const clearBtn = document.querySelector(".recent-searches__clear");
   if (clearBtn) {
@@ -2624,7 +2589,6 @@ function initClearRecentSearches() {
   }
 }
 
-// Navigate to shop with search query when clicking recent chips
 function initRecentChips() {
   document.querySelectorAll(".recent-chip").forEach((chip) => {
     chip.addEventListener("click", () => {
@@ -2648,7 +2612,7 @@ function initRecentChips() {
   });
 }
 
-// Handle search input and button submissions on search page
+// [FIND: SEARCH PAGE] What it does: Powers customer/search.html search bar, Popular Searches navigation buttons, Recent Searches history, and Recommended Products. Connected to: customer/search.html and customer/shop.html.
 function initSearchPage() {
   const searchField = document.querySelector(".search-page .search-field");
   const searchBtn = document.querySelector(".search-page .search-btn");
@@ -2677,8 +2641,7 @@ function initSearchPage() {
   }
 }
 
-// Product Detail Page Functions — Always fetches latest product details from shared backend
-
+// [FIND: PRODUCT DETAIL PAGE] What it does: Loads GET /api/public/products/:id and renders main image/gallery thumbnails, color selector swatches, quantity selector (capped to stock), Add to Cart, Buy Now, description, and tech specs. Connected to: customer/product-detail.html.
 async function initProductDetail() {
   const urlParams = new URLSearchParams(window.location.search);
   const productId = urlParams.get("id");
@@ -2721,7 +2684,6 @@ async function initProductDetail() {
 
   if (!product) return;
 
-  // Populate dynamic product details
   const nameEl = document.querySelector(".product-detail__name");
   const brandEl = document.querySelector(".product-detail__brand");
   const priceEl = document.querySelector(".product-detail__price");
@@ -2753,7 +2715,6 @@ async function initProductDetail() {
     }
   }
 
-  // Render main image + interactive gallery thumbnails
   const allImages = [product.image, ...(product.gallery || [])].filter(Boolean);
   let activeImage = allImages[0] || "";
 
@@ -2795,7 +2756,6 @@ async function initProductDetail() {
     }
   }
 
-  // Render box contents & specifications if provided by admin
   if (extraEl) {
     let extraHtml = "";
     if (product.boxContents) {
@@ -2850,7 +2810,6 @@ async function initProductDetail() {
     breadcrumbEl.innerHTML = `<a href="shop.html" style="color:inherit;text-decoration:none;">Shop</a> / <a href="shop.html?category=${encodeURIComponent(product.categorySlug || "all")}" style="color:inherit;text-decoration:underline;">${escapeHtml(catLabel)}</a>`;
   }
 
-  // Smart back button: return to previous page if it was shop, else shop.html
   const backBtn = document.getElementById("btn-back-to-shop");
   if (backBtn) {
     backBtn.onclick = (e) => {
@@ -2870,7 +2829,6 @@ async function initProductDetail() {
 
   document.title = `${product.name} — NIHAYA`;
 
-  // Quantity controls capped to available stock
   const qtyControl = document.querySelector(".product-detail .quantity-control");
   if (qtyControl) {
     const minusBtn = qtyControl.querySelector(".quantity-control__btn:first-child");
@@ -3083,8 +3041,7 @@ async function initProductDetail() {
   }
 }
 
-// Product Card Click (Navigate to detail)
-
+// [FIND: PRODUCT CARD NAVIGATION] What it does: Makes clicking a product card image or title navigate to product-detail.html?id=... Connected to: Shop, Home, Search.
 function initProductCardLinks() {
   document
     .querySelectorAll(".product-card[data-product-id]")
@@ -3097,10 +3054,9 @@ function initProductCardLinks() {
     });
 }
 
-// Homepage (index.html) — Live Featured & Popular Published Products from Shared Database
-
+// [FIND: HOMEPAGE] What it does: Loads the active Admin Marketing hero banner, Featured Arrivals (products flagged Feature on homepage), and Popular Products on customer/index.html. Connected to: customer/index.html, /api/public/banner, /api/public/products/featured.
 async function initHomePage() {
-  // 0. Live Marketing Banner (managed from Admin Marketing page)
+
   const promoBannerEl = document.getElementById("home-promo-banner");
   if (promoBannerEl) {
     try {
@@ -3132,7 +3088,6 @@ async function initHomePage() {
     }
   }
 
-  // 1. Featured product (hero spotlight)
   const spotlight = document.getElementById("home-featured");
   if (spotlight) {
     try {
@@ -3184,7 +3139,6 @@ async function initHomePage() {
     }
   }
 
-  // 2. Popular products grid
   const popularGrid = document.getElementById("home-popular");
   if (popularGrid) {
     try {
@@ -3210,8 +3164,7 @@ async function initHomePage() {
   }
 }
 
-// Shop Page Initialization — Loads live categories & published products from Shared Database
-
+// [FIND: SHOP PAGE INIT] What it does: Loads visible categories and products from backend, builds category chips and brand filters, applies URL search/category params, and renders the catalog. Connected to: customer/shop.html.
 async function initShopPage() {
   const productsContainer = document.querySelector(".products");
   const categoriesContainer = document.getElementById("shop-categories") || document.querySelector(".categories");
@@ -3259,8 +3212,7 @@ async function initShopPage() {
   }
 }
 
-// Search Page Recommendations — Loads live published products from Shared Database
-
+// [FIND: SEARCH RECOMMENDATIONS] What it does: Fetches top visible products to show in the Recommended Products grid on customer/search.html. Connected to: customer/search.html.
 async function loadSearchRecommendations() {
   const grid = document.getElementById("search-recommended") || document.querySelector(".recommended__grid");
   if (!grid) return;
@@ -3286,7 +3238,7 @@ async function loadSearchRecommendations() {
   }
 }
 
-// Read category and search parameters from URL query string
+// [FIND: URL CATEGORY PARAM] What it does: Pre-selects a category chip when opening shop.html?category=... from the Homepage or Footer links. Connected to: customer/shop.html.
 function applyCategoryFromUrl() {
   const urlParams = new URLSearchParams(window.location.search);
   const category = urlParams.get("category");
@@ -3314,7 +3266,7 @@ function applyCategoryFromUrl() {
   }
 }
 
-// Contact Page Functions — Submits customer inquiries to the shared backend database
+// [FIND: CONTACT US FORM] What it does: Validates and submits customer inquiries on customer/contact.html to POST /api/public/inquiries (which appears in Admin Customers > Inquiries). Connected to: customer/contact.html and backend/server.js.
 function initContactPage() {
   const form =
     document.getElementById("contact-inquiry-form") ||
@@ -3373,7 +3325,7 @@ function initContactPage() {
   });
 }
 
-// Record one deduplicated storefront visit per browser/day for Admin Dashboard analytics
+// [FIND: TRACK VISIT] What it does: Calls POST /api/public/visit once per browser session so the Admin Dashboard counts unique storefront visitors. Connected to: backend/server.js and admin/dashboard.html.
 function trackStorefrontVisit() {
   try {
     const today = new Date().toLocaleDateString("en-CA");
@@ -3386,13 +3338,13 @@ function trackStorefrontVisit() {
       keepalive: true,
     }).catch(() => {});
   } catch {
-    // ignore storage or network errors
+
   }
 }
 
-// Initialization (guarded against accidental duplicate initialization)
 let nihayaCustomerInitialized = false;
 
+// [FIND: CUSTOMER APP STARTUP] What it does: Runs when any customer page loads — starts navbar, cart badge, visit tracking, and the initializer for the current page (Home, Shop, Detail, Cart, Checkout, Confirmation, Search, Contact). Connected to: all customer/*.html pages.
 document.addEventListener("DOMContentLoaded", () => {
   if (nihayaCustomerInitialized) return;
   nihayaCustomerInitialized = true;
@@ -3466,3 +3418,4 @@ document.addEventListener("DOMContentLoaded", () => {
       break;
   }
 });
+

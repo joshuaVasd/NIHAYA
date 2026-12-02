@@ -1,4 +1,7 @@
-/* ---------- Reset & Base ---------- */
+/* [FILE: customer/css/styles.css] All visual styles for the NIHAYA Customer Storefront website. */
+/* QUICK CTRL+F: [FIND: COLORS AND FONTS] [FIND: NAVBAR] [FIND: SHOP AND PRODUCT CARDS] [FIND: CART] [FIND: CHECKOUT] [FIND: DELIVERY OR PICKUP] [FIND: QR PAYMENT] [FIND: ORDER CONFIRMATION] [FIND: PRODUCT DETAIL] [FIND: SEARCH PAGE] [FIND: HOMEPAGE] [FIND: CONTACT AND ABOUT] [FIND: MOBILE] [FIND: COLOR PICKER] [FIND: PROMO CODE BOX] */
+/* Connected to: all HTML pages inside customer/. */
+
 *,
 *::before,
 *::after {
@@ -7,8 +10,9 @@
   box-sizing: border-box;
 }
 
+/* [FIND: COLORS AND FONTS] Styles: Brand green/cream palette, Inter font, spacing, radii, and shadows. Used in: all customer pages. */
 :root {
-  /* Brand Palette */
+
   --color-primary: #0f6b36;
   --color-primary-light: #19b35c;
   --color-surface: #e3efe7;
@@ -20,10 +24,8 @@
   --color-danger: #d01818;
   --color-warning-bg: #fcff9a;
 
-  /* Typography */
   --font-family: "Inter", sans-serif;
 
-  /* Spacing */
   --space-xs: 4px;
   --space-sm: 8px;
   --space-md: 12px;
@@ -35,7 +37,6 @@
   --space-5xl: 40px;
   --space-6xl: 48px;
 
-  /* Radius */
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 12px;
@@ -44,7 +45,6 @@
   --radius-3xl: 20px;
   --radius-full: 999px;
 
-  /* Shadow */
   --shadow-card: 0px 12px 32px rgba(0, 51, 26, 0.18);
   --shadow-confirm: 0px 12px 16px rgba(0, 51, 26, 0.18);
 }
@@ -96,7 +96,7 @@ ol {
   list-style: none;
 }
 
-/* ---------- Header / Navigation ---------- */
+/* [FIND: NAVBAR] Styles: Top navigation bar, brand logo, page links, cart badge, and mobile hamburger button. Used in: all customer pages. */
 .header {
   background: rgba(255, 255, 255, 0.72);
   backdrop-filter: blur(18px) saturate(180%);
@@ -179,7 +179,6 @@ ol {
   transform: scale(1.35);
 }
 
-/* Mobile hamburger */
 .nav__toggle {
   display: none;
   flex-direction: column;
@@ -212,7 +211,6 @@ ol {
   transform: translateY(-7px) rotate(-45deg);
 }
 
-/* ---------- Page Body ---------- */
 .page-body {
   display: flex;
   flex-direction: column;
@@ -221,7 +219,6 @@ ol {
   overflow-x: hidden;
 }
 
-/* ---------- Card (Shared Panel) ---------- */
 .card {
   background: var(--color-white);
   border-radius: var(--radius-3xl);
@@ -246,7 +243,6 @@ ol {
   gap: 24px;
 }
 
-/* ---------- Title Row ---------- */
 .title-row {
   display: flex;
   align-items: baseline;
@@ -266,7 +262,6 @@ ol {
   color: var(--color-text-muted);
 }
 
-/* ---------- Divider ---------- */
 .divider {
   background: var(--color-surface);
   height: 1px;
@@ -274,7 +269,7 @@ ol {
   flex-shrink: 0;
 }
 
-/* ---------- Toolbar (Search, Filter, Sort) ---------- */
+/* [FIND: SHOP AND PRODUCT CARDS] Styles: Shop search bar, filter/sort toolbar, category chips, and product card grid. Used in: customer/shop.html, index.html, search.html. */
 .toolbar {
   display: flex;
   gap: 12px;
@@ -344,7 +339,6 @@ ol {
   border-color: var(--color-primary);
 }
 
-/* ---------- Category Chips ---------- */
 .categories {
   display: flex;
   gap: 10px;
@@ -381,7 +375,6 @@ ol {
   color: var(--color-white);
 }
 
-/* ---------- Product Grid ---------- */
 .products {
   display: flex;
   flex-direction: column;
@@ -505,7 +498,7 @@ ol {
   padding-top: 6px;
 }
 
-/* ---------- Buttons ---------- */
+/* [FIND: BUTTONS AND PAGINATION] Styles: Primary/secondary buttons and shop pagination controls. Used in: all customer pages. */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -567,7 +560,6 @@ ol {
   width: 100%;
 }
 
-/* ---------- Pagination ---------- */
 .pagination {
   display: flex;
   gap: 8px;
@@ -607,7 +599,7 @@ ol {
   background: #0b5a2d;
 }
 
-/* ---------- Cart ---------- */
+/* [FIND: CART] Styles: Shopping cart item rows, checkboxes, quantity controls, and right-hand order summary. Used in: customer/cart.html. */
 .cart-content {
   display: flex;
   gap: 32px;
@@ -729,7 +721,6 @@ ol {
   opacity: 0.7;
 }
 
-/* ---------- Checkbox ---------- */
 .checkbox {
   width: 22px;
   height: 22px;
@@ -757,7 +748,6 @@ ol {
   font-size: 14px;
 }
 
-/* ---------- Order Summary ---------- */
 .order-summary {
   background: var(--color-surface);
   border-radius: var(--radius-2xl);
@@ -838,7 +828,7 @@ ol {
   white-space: nowrap;
 }
 
-/* ---------- Checkout ---------- */
+/* [FIND: CHECKOUT] Styles: 3-step checkout layout, form inputs, progress bar, and toast notifications. Used in: customer/checkout.html. */
 .checkout-content {
   display: flex;
   gap: 32px;
@@ -943,7 +933,6 @@ ol {
   box-shadow: 0 0 0 3px rgba(15, 107, 54, 0.12);
 }
 
-/* ---------- Toast Notification ---------- */
 .toast-container {
   position: fixed;
   bottom: 28px;
@@ -1043,7 +1032,7 @@ ol {
   box-shadow: 0 0 0 3px rgba(15, 107, 54, 0.12);
 }
 
-/* ---------- Payment Options ---------- */
+/* [FIND: PAYMENT OPTIONS] Styles: QRPh payment selection card on Checkout Step 2. Used in: customer/checkout.html. */
 .payment-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -1151,7 +1140,7 @@ ol {
   color: var(--color-text-muted);
 }
 
-/* Fulfillment Method Selector (Delivery vs Store Pickup) */
+/* [FIND: DELIVERY OR PICKUP] Styles: Home Delivery vs Store Pickup toggle cards and pickup location box on Checkout Step 1. Used in: customer/checkout.html. */
 .fulfillment-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1240,7 +1229,7 @@ ol {
   }
 }
 
-/* Proof of Payment Upload */
+/* [FIND: PROOF UPLOAD] Styles: Payment receipt file dropzone and image/PDF preview on Checkout Step 3. Used in: customer/checkout.html. */
 .proof-upload__header {
   display: flex;
   align-items: baseline;
@@ -1442,7 +1431,7 @@ ol {
   display: block;
 }
 
-/* Checkout Step 3: Payment Instructions & QR Ph */
+/* [FIND: QR PAYMENT] Styles: Step 3 exact amount banner, countdown timer, QRPh card, Save QR button, and enlarged QR modal. Used in: customer/checkout.html. */
 .payment-amount-banner {
   display: flex;
   align-items: center;
@@ -1685,7 +1674,6 @@ ol {
   flex: 1;
 }
 
-/* Enlarged QR Lightbox Modal */
 .qr-modal-overlay {
   position: fixed;
   inset: 0;
@@ -1825,7 +1813,6 @@ ol {
   }
 }
 
-/* ---------- Progress Bar ---------- */
 .progress {
   display: flex;
   align-items: center;
@@ -1861,7 +1848,7 @@ ol {
   width: 100%;
 }
 
-/* ---------- Empty Cart ---------- */
+/* [FIND: EMPTY CART] Styles: Empty shopping cart message card. Used in: customer/cart-empty.html. */
 .empty-cart {
   display: flex;
   flex-direction: column;
@@ -1908,7 +1895,7 @@ ol {
   color: var(--color-text-muted);
 }
 
-/* ---------- Order Confirmation ---------- */
+/* [FIND: ORDER CONFIRMATION] Styles: Live order tracking card and status steps after checkout. Used in: customer/order-confirmation.html. */
 .confirmation {
   display: flex;
   flex-direction: column;
@@ -1990,7 +1977,7 @@ ol {
   font-weight: 600;
 }
 
-/* ---------- Product Detail ---------- */
+/* [FIND: PRODUCT DETAIL] Styles: Single product layout, image gallery, price, quantity, and Add to Cart / Buy Now buttons. Used in: customer/product-detail.html. */
 .product-detail {
   display: flex;
   gap: 48px;
@@ -2114,7 +2101,7 @@ ol {
   color: var(--color-text-muted);
 }
 
-/* ---------- Search & Recommendations ---------- */
+/* [FIND: SEARCH PAGE] Styles: Search input, Popular/Recent search chips, and Recommended Products grid. Used in: customer/search.html. */
 .search-page .card__inner {
   gap: 28px;
 }
@@ -2254,7 +2241,7 @@ ol {
   grid-column: 1 / -1;
 }
 
-/* ---------- Services ---------- */
+/* [FIND: SERVICES PAGE] Styles: Store services cards and layout. Used in: customer/services.html. */
 .services-panel {
   background: var(--color-surface);
   border-radius: var(--radius-3xl);
@@ -2418,9 +2405,7 @@ ol {
   color: var(--color-text-muted);
 }
 
-/* Responsive breakpoints */
-
-/* Tablet: 768px - 1024px */
+/* [FIND: MOBILE] Styles: Tablet and mobile responsive layouts for all customer pages. Used in: all customer pages. */
 @media (max-width: 1024px) {
   .header {
     padding: 0 24px;
@@ -2491,7 +2476,6 @@ ol {
   }
 }
 
-/* Mobile: < 768px */
 @media (max-width: 768px) {
   .header {
     padding: 0 16px;
@@ -2669,7 +2653,6 @@ ol {
   }
 }
 
-/* Small mobile: < 480px */
 @media (max-width: 480px) {
   .product-row {
     grid-template-columns: 1fr;
@@ -2695,7 +2678,7 @@ ol {
   }
 }
 
-/* ---------- About Us Page ---------- */
+/* [FIND: ABOUT PAGE] Styles: Brand story hero, history, and highlight cards. Used in: customer/about.html. */
 .about-card {
   background: var(--color-white);
   border: 1.5px solid var(--color-text-muted);
@@ -2844,7 +2827,7 @@ ol {
   min-width: 180px;
 }
 
-/* ---------- Contact Us Page ---------- */
+/* [FIND: CONTACT AND ABOUT] Styles: Store contact info, map, and Contact Us inquiry form. Used in: customer/contact.html. */
 .contact-card {
   background: var(--color-white);
   border: 1.5px solid var(--color-text-muted);
@@ -3021,7 +3004,7 @@ ol {
   }
 }
 
-/* ---------- Filter Modal Overlay & Popup ---------- */
+/* [FIND: SHOP FILTER MODAL] Styles: Popup filter modal for price, brand, rating, and availability. Used in: customer/shop.html. */
 .filter-modal-overlay {
   position: fixed;
   inset: 0;
@@ -3063,7 +3046,7 @@ ol {
   justify-content: space-between;
 }
 
-/* Site footer */
+/* [FIND: SITE FOOTER] Styles: Bottom dark-green footer with store links and contact info. Used in: all customer pages. */
 .site-footer {
   background: var(--color-white);
   color: var(--color-text-dark);
@@ -3225,13 +3208,12 @@ ol {
   }
 }
 
-/* Homepage sections: Hero spotlight, Popular products, Why NIHAYA */
+/* [FIND: HOMEPAGE] Styles: Homepage promo banner, featured arrival spotlight, category tiles, popular products, and Why NIHAYA section. Used in: customer/index.html. */
 .home-card {
   padding: 0;
   overflow: hidden;
 }
 
-/* ---------- Live Marketing Banner ---------- */
 .home-promo-banner {
   display: flex;
   align-items: center;
@@ -3293,7 +3275,6 @@ ol {
   }
 }
 
-/* ---------- Hero ---------- */
 .hero {
   padding: 56px 48px 48px;
   background:
@@ -3384,7 +3365,6 @@ ol {
   color: var(--color-text-muted);
 }
 
-/* Featured product spotlight */
 .hero__showcase {
   display: flex;
   flex-direction: column;
@@ -3437,7 +3417,6 @@ ol {
   color: var(--color-warning-bg);
 }
 
-/* Category tiles */
 .hero__cats {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -3478,7 +3457,6 @@ ol {
   color: var(--color-text-muted);
 }
 
-/* ---------- Popular section ---------- */
 .home-section {
   padding: 48px;
 }
@@ -3509,7 +3487,6 @@ ol {
   text-decoration: underline;
 }
 
-/* Skeleton placeholders while data loads */
 .product-card--skeleton {
   min-height: 320px;
   cursor: default;
@@ -3532,7 +3509,6 @@ ol {
   }
 }
 
-/* ---------- Why NIHAYA ---------- */
 .why {
   padding: 44px 48px 48px;
   background: #f8faf8;
@@ -3582,12 +3558,10 @@ ol {
   line-height: 1.5;
 }
 
-/* Homepage footer sits right after the card */
 body[data-page="home"] .site-footer {
   margin-top: 0;
 }
 
-/* ---------- Responsive ---------- */
 @media (max-width: 960px) {
   .hero__grid {
     grid-template-columns: 1fr;
@@ -3615,7 +3589,6 @@ body[data-page="home"] .site-footer {
   }
 }
 
-/* Respect users who turn off animations */
 @media (prefers-reduced-motion: reduce) {
   .product-card--skeleton {
     animation: none;
@@ -3627,7 +3600,7 @@ body[data-page="home"] .site-footer {
   }
 }
 
-/* ---------- Live Database Product Detail Media & Specs ---------- */
+/* [FIND: PRODUCT GALLERY AND SPECS] Styles: Product gallery thumbnails and technical specification grid. Used in: customer/product-detail.html. */
 .product-detail__media {
   display: flex;
   flex-direction: column;
@@ -3748,7 +3721,7 @@ body[data-page="home"] .site-footer {
   margin-bottom: 16px;
 }
 
-/* ---------- Product Color Choices (Product Detail & Cart) ---------- */
+/* [FIND: COLOR PICKER] Styles: Color swatch selector pills on Product Detail and color badge in Cart/Checkout. Used in: customer/product-detail.html, cart.html, checkout.html. */
 .product-detail__colors {
   display: flex;
   flex-direction: column;
@@ -3835,7 +3808,7 @@ body[data-page="home"] .site-footer {
   pointer-events: none;
 }
 
-/* ---------- Quick Color Picker Modal (Card Add to Cart) ---------- */
+/* [FIND: QUICK COLOR MODAL] Styles: Popup color chooser when clicking Add to Cart on a multi-color product card. Used in: customer/shop.html, index.html, search.html. */
 .quick-color-modal {
   position: fixed;
   inset: 0;
@@ -3925,7 +3898,7 @@ body[data-page="home"] .site-footer {
   gap: 10px;
 }
 
-/* ---------- Checkout Promo Code Box ---------- */
+/* [FIND: PROMO CODE BOX] Styles: Promo code input, Apply/Remove button, and discount feedback inside Checkout Order Summary. Used in: customer/checkout.html. */
 .checkout-promo-box {
   display: flex;
   flex-direction: column;

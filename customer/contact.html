@@ -1,4 +1,7 @@
 <!doctype html>
+<!-- [FILE: customer/contact.html] Contact Us page: store address, hours, map, and live Customer Inquiry form. -->
+<!-- QUICK CTRL+F: [FIND: NAVBAR] [FIND: STORE CONTACT INFO] [FIND: CONTACT INQUIRY FORM] [FIND: FOOTER] -->
+<!-- Connected to: customer/js/app.js initContactPage(), POST /api/public/inquiries, and admin/customers.html Inquiries tab. -->
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -13,7 +16,8 @@
     <link rel="stylesheet" href="css/styles.css" />
   </head>
   <body data-page="contact">
-    <!-- Header -->
+
+    <!-- [FIND: NAVBAR] What it shows: Top store navigation bar (Home, Shop, Services, About, Contact, and Cart counter badge). Connected to: customer/js/app.js initNavigation() and updateCartCount(). -->
     <header class="header">
       <a href="index.html" class="header__logo">
         <img src="assets/images/nihaya-logo.png" alt="NIHAYA" />
@@ -33,7 +37,6 @@
       </nav>
     </header>
 
-    <!-- Body -->
     <main class="page-body">
       <div class="contact-card">
         <div class="contact-header">
@@ -44,9 +47,11 @@
         </div>
 
         <div class="contact-grid">
-          <!-- Visit the shop -->
+
           <div class="contact-box">
             <h2 class="contact-box__title">Visit the shop</h2>
+
+            <!-- [FIND: STORE CONTACT INFO] What it shows: Store address, phone, email, business hours, and embedded map. -->
             <div class="contact-details">
               <div class="contact-detail-row">
                 <strong>Address:</strong>
@@ -80,9 +85,10 @@
             </div>
           </div>
 
-          <!-- Send an inquiry -->
           <div class="contact-box">
             <h2 class="contact-box__title">Send an inquiry</h2>
+
+            <!-- [FIND: CONTACT INQUIRY FORM] What it shows: Customer message form that saves into SQLite inquiries table for Admin to reply. Connected to: POST /api/public/inquiries. -->
             <form class="inquiry-form" id="contact-inquiry-form">
               <div class="inquiry-group">
                 <label class="inquiry-label" for="contact-name">Name *</label>
@@ -125,7 +131,8 @@
         </div>
       </div>
     </main>
-    <!-- Site Footer -->
+
+    <!-- [FIND: FOOTER] What it shows: Bottom site footer with quick links, category shortcuts, and store contact details. Connected to: customer/css/styles.css. -->
     <footer class="site-footer">
       <div class="footer-trust">
         <div class="footer-trust__item">
@@ -233,6 +240,8 @@
       </div>
     </footer>
 
+    <!-- [FIND: CUSTOMER SCRIPT] What it does: Loads storefront JavaScript connecting this page to backend/server.js /api/public/*. Connected to: customer/js/app.js. -->
     <script src="js/app.js"></script>
   </body>
 </html>
+
