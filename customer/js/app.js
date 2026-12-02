@@ -140,7 +140,7 @@ const AppState = {
   checkout: {
     step: 1,
     deliveryMethod: "delivery",
-    paymentMethod: "qrph",
+    paymentMethod: "",
     paymentSettings: null,
     proofOfPayment: null,
     formData: {
@@ -1185,18 +1185,32 @@ function initCheckoutFlow() {
 // Initialize payment method selection
 function initPaymentOptions() {
   const proofPaymentLabel = document.getElementById("proof-payment-label");
-  document.querySelectorAll(".payment-option").forEach((option) => {
-    option.addEventListener("click", () => {
-      document
-        .querySelectorAll(".payment-option")
-        .forEach((o) => o.classList.remove("payment-option--selected"));
-      option.classList.add("payment-option--selected");
-      AppState.checkout.paymentMethod = option.dataset.payment;
-      const labelText = option
-        .querySelector(".payment-option__label")
-        ?.textContent?.trim();
-      if (proofPaymentLabel && labelText) {
-        proofPaymentLabel.textContent = labelText;
+  const paymentSection = document.getElementById("payment-method-section");
+  const paymentOptions = document.querySelectorAll(".payment-option[data-payment]");
+
+  const selectPaymentOption = (option) => {
+    paymentOptions.forEach((o) => {
+      o.classList.remove("payment-option--selected");
+      o.setAttribute("aria-checked", "false");
+    });
+    option.classList.add("payment-option--selected");
+    option.setAttribute("aria-checked", "true");
+    AppState.checkout.paymentMethod = option.dataset.payment || "";
+    paymentSection?.classList.remove("has-error");
+    const labelText = option
+      .querySelector(".payment-option__label")
+      ?.textContent?.trim();
+    if (proofPaymentLabel && labelText) {
+      proofPaymentLabel.textContent = labelText;
+    }
+  };
+
+  paymentOptions.forEach((option) => {
+    option.addEventListener("click", () => selectPaymentOption(option));
+    option.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        selectPaymentOption(option);
       }
     });
   });
@@ -1747,6 +1761,20 @@ function validateCheckoutForm() {
       isValid = false;
     }
   });
+
+  const paymentSection = document.getElementById("payment-method-section");
+  const selectedPaymentEl = document.querySelector(
+    ".payment-option[data-payment].payment-option--selected",
+  );
+  if (!AppState.checkout.paymentMethod || !selectedPaymentEl) {
+    paymentSection?.classList.add("has-error");
+    if (isValid) {
+      paymentSection?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+    isValid = false;
+  } else {
+    paymentSection?.classList.remove("has-error");
+  }
 
   return isValid;
 }

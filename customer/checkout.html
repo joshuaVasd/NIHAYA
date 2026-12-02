@@ -319,13 +319,13 @@
               </div>
 
               <!-- Payment Method -->
-              <div class="checkout-section">
-                <h2 class="checkout-section__title">Payment method</h2>
+              <div class="checkout-section" id="payment-method-section">
+                <h2 class="checkout-section__title">Payment method *</h2>
                 <div
-                  class="payment-option payment-option--selected payment-option--qr"
+                  class="payment-option payment-option--qr"
                   data-payment="qrph"
                   role="radio"
-                  aria-checked="true"
+                  aria-checked="false"
                   tabindex="0"
                 >
                   <div class="payment-option__radio" aria-hidden="true"></div>
@@ -355,6 +355,9 @@
                     <path d="M14 14h3v3h-3zM20 14v3h-3M14 20h6" />
                   </svg>
                 </div>
+                <span class="form-error" id="payment-method-error" role="alert"
+                  >Please select the QR Ph / InstaPay payment method to continue.</span
+                >
               </div>
             </div>
 

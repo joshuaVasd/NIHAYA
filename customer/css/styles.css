@@ -927,6 +927,15 @@ ol {
   box-shadow: 0 0 0 3px rgba(208, 24, 24, 0.12);
 }
 
+.checkout-section.has-error .form-error {
+  display: block;
+}
+
+.checkout-section.has-error .payment-option[data-payment] {
+  border-color: var(--color-danger);
+  box-shadow: 0 0 0 3px rgba(208, 24, 24, 0.12);
+}
+
 .form-group.is-valid .form-input {
   border-color: var(--color-primary);
   box-shadow: 0 0 0 3px rgba(15, 107, 54, 0.12);
