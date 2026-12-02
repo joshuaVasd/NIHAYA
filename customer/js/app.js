@@ -1,4 +1,3 @@
-// API Configuration — Shared Backend & Database with Admin Dashboard
 function resolveCustomerApiBase() {
   const override = window.__NIHAYA_ENV__?.API_BASE_URL;
   if (override) return String(override).replace(/\/+$/, "");
@@ -837,6 +836,7 @@ function openQuickColorPickerModal(product, triggerButton) {
       brand: product.brand,
       color: pickedColor,
       price: product.price,
+      stock: Number(product.stock) || 99,
       image: product.image || "",
       quantity: 1,
       selected: true,
@@ -894,6 +894,7 @@ async function addToCart(productId, button) {
       brand: product.brand,
       color: defaultColor,
       price: product.price,
+      stock: Number(product.stock) || 99,
       image: product.image || "",
       quantity: 1,
       selected: true,
@@ -1068,10 +1069,27 @@ function initQuantityControls() {
 
     if (plusBtn) {
       plusBtn.onclick = () => {
-        let value = parseInt(valueEl.textContent);
+        const item = AppState.cart.items.find((i) => i.id === itemId);
+        const liveProd = ProductService.find(itemId);
+        const knownStock =
+          liveProd && Number.isFinite(Number(liveProd.stock))
+            ? Number(liveProd.stock)
+            : Number.isFinite(Number(item?.stock)) && Number(item.stock) > 0
+              ? Number(item.stock)
+              : 99;
+        const maxQty = Math.max(1, Math.min(99, knownStock));
+        let value = parseInt(valueEl.textContent, 10) || 1;
+        if (value >= maxQty) {
+          showToast(
+            "Stock limit reached",
+            knownStock < 99
+              ? `Only ${maxQty} available for ${item?.name || "this item"}.`
+              : "Maximum quantity is 99 per item.",
+          );
+          return;
+        }
         value++;
         valueEl.textContent = value;
-        const item = AppState.cart.items.find((i) => i.id === itemId);
         if (item) item.quantity = value;
         saveCart(AppState.cart.items);
         updateOrderSummary();
@@ -2487,7 +2505,8 @@ async function initProductDetail() {
     if (plusBtn) {
       plusBtn.onclick = () => {
         const val = parseInt(valueEl.textContent, 10) || 1;
-        if (val < product.stock) valueEl.textContent = val + 1;
+        const maxAllowed = Math.min(99, product.stock);
+        if (val < maxAllowed) valueEl.textContent = val + 1;
       };
     }
   }
@@ -2660,6 +2679,7 @@ async function initProductDetail() {
           brand: product.brand,
           color: selectedColor,
           price: product.price,
+          stock: Number(product.stock) || 99,
           image: product.image || "",
           quantity,
           selected: true,
