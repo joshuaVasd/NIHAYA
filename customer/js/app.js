@@ -116,13 +116,28 @@ function saveCart(items) {
   localStorage.setItem("nihaya_cart", JSON.stringify(items));
 }
 
+function getCartItemKey(id, color = "") {
+  return `${String(id || "")}::${String(color || "").trim().toLowerCase()}`;
+}
+
+function getCartQtyForProduct(productId, excludeKey = null) {
+  const pid = String(productId || "");
+  return AppState.cart.items.reduce((sum, item) => {
+    if (String(item.id) !== pid) return sum;
+    if (excludeKey && getCartItemKey(item.id, item.color) === excludeKey) return sum;
+    return sum + Math.max(1, Number(item.quantity) || 1);
+  }, 0);
+}
+
 const initialCartItems = loadStoredCart();
 
 const AppState = {
   cart: {
     items: initialCartItems,
     selectedIds: new Set(
-      initialCartItems.filter((i) => i.selected).map((i) => i.id),
+      initialCartItems
+        .filter((i) => i.selected)
+        .map((i) => getCartItemKey(i.id, i.color)),
     ),
   },
   shop: {
@@ -830,18 +845,39 @@ function openQuickColorPickerModal(product, triggerButton) {
       bodyEl?.classList.add("has-error");
       return;
     }
-    AppState.cart.items.push({
-      id: String(product.id),
-      name: product.name,
-      brand: product.brand,
-      color: pickedColor,
-      price: product.price,
-      stock: Number(product.stock) || 99,
-      image: product.image || "",
-      quantity: 1,
-      selected: true,
-    });
-    AppState.cart.selectedIds.add(String(product.id));
+    const maxStock = Math.max(1, Math.min(99, Number(product.stock) || 99));
+    const cartKey = getCartItemKey(product.id, pickedColor);
+    const totalInCart = getCartQtyForProduct(product.id);
+    if (totalInCart >= maxStock) {
+      showToast(
+        "Stock limit reached",
+        `Only ${maxStock} total available for ${product.name}.`,
+      );
+      return;
+    }
+
+    const existingIdx = AppState.cart.items.findIndex(
+      (i) => getCartItemKey(i.id, i.color) === cartKey,
+    );
+    if (existingIdx > -1) {
+      AppState.cart.items[existingIdx].quantity =
+        (Number(AppState.cart.items[existingIdx].quantity) || 1) + 1;
+      AppState.cart.items[existingIdx].selected = true;
+      AppState.cart.items[existingIdx].stock = maxStock;
+    } else {
+      AppState.cart.items.push({
+        id: String(product.id),
+        name: product.name,
+        brand: product.brand,
+        color: pickedColor,
+        price: product.price,
+        stock: maxStock,
+        image: product.image || "",
+        quantity: 1,
+        selected: true,
+      });
+    }
+    AppState.cart.selectedIds.add(cartKey);
     if (triggerButton) {
       triggerButton.classList.remove("btn--primary");
       triggerButton.classList.add("btn--added");
@@ -866,27 +902,30 @@ async function addToCart(productId, button) {
   }
   if (!product || !product.inStock) return;
 
+  if (Array.isArray(product.colors) && product.colors.length > 1) {
+    openQuickColorPickerModal(product, button);
+    return;
+  }
+
+  const defaultColor =
+    Array.isArray(product.colors) && product.colors.length === 1
+      ? product.colors[0]
+      : "";
+  const cartKey = getCartItemKey(product.id, defaultColor);
+
   const existingIdx = AppState.cart.items.findIndex(
-    (item) => item.id === String(productId),
+    (item) => getCartItemKey(item.id, item.color) === cartKey,
   );
 
   if (existingIdx > -1) {
     // Remove if already added
     AppState.cart.items.splice(existingIdx, 1);
-    AppState.cart.selectedIds.delete(String(productId));
+    AppState.cart.selectedIds.delete(cartKey);
     button.classList.remove("btn--added");
     button.classList.add("btn--primary");
     button.textContent = "Add to Cart";
     showToast("Removed from cart", product.name);
   } else {
-    if (Array.isArray(product.colors) && product.colors.length > 1) {
-      openQuickColorPickerModal(product, button);
-      return;
-    }
-    const defaultColor =
-      Array.isArray(product.colors) && product.colors.length === 1
-        ? product.colors[0]
-        : "";
     // Add to cart
     AppState.cart.items.push({
       id: String(product.id),
@@ -899,7 +938,7 @@ async function addToCart(productId, button) {
       quantity: 1,
       selected: true,
     });
-    AppState.cart.selectedIds.add(String(product.id));
+    AppState.cart.selectedIds.add(cartKey);
     button.classList.remove("btn--primary");
     button.classList.add("btn--added");
     button.textContent = "✓ Added";
@@ -957,11 +996,12 @@ function renderCartPage() {
   `;
 
   items.forEach((item) => {
+    const cartKey = getCartItemKey(item.id, item.color);
     const thumbHtml = item.image
       ? `<img src="${escapeHtml(resolveMediaUrl(item.image))}" alt="${escapeHtml(item.name)}" />`
       : `<span style="font-size:12px;color:var(--color-text-muted);">Image</span>`;
     html += `
-      <div class="cart-item" data-item-id="${escapeHtml(item.id)}" data-price="${item.price}">
+      <div class="cart-item" data-item-id="${escapeHtml(item.id)}" data-cart-key="${escapeHtml(cartKey)}" data-price="${item.price}">
         <div class="checkbox ${item.selected ? "checkbox--checked" : ""}" role="checkbox" aria-checked="${item.selected}" tabindex="0"></div>
         <div class="cart-item__image">
           ${thumbHtml}
@@ -1018,15 +1058,19 @@ function initCheckboxes() {
         });
       } else {
         const itemEl = checkbox.closest(".cart-item");
-        const itemId = itemEl?.dataset.itemId;
-        const item = AppState.cart.items.find((i) => i.id === itemId);
+        const cartKey = itemEl?.dataset.cartKey;
+        const item = AppState.cart.items.find(
+          (i) => getCartItemKey(i.id, i.color) === cartKey,
+        );
         if (item) {
           item.selected = isChecked;
         }
       }
 
       AppState.cart.selectedIds = new Set(
-        AppState.cart.items.filter((i) => i.selected).map((i) => String(i.id)),
+        AppState.cart.items
+          .filter((i) => i.selected)
+          .map((i) => getCartItemKey(i.id, i.color)),
       );
       saveCart(AppState.cart.items);
       updateOrderSummary();
@@ -1052,14 +1096,17 @@ function initQuantityControls() {
     const valueEl = control.querySelector(".quantity-control__value");
     const itemEl = control.closest(".cart-item");
     const itemId = itemEl?.dataset.itemId;
+    const cartKey = itemEl?.dataset.cartKey;
 
     if (minusBtn) {
       minusBtn.onclick = () => {
-        let value = parseInt(valueEl.textContent);
+        let value = parseInt(valueEl.textContent, 10) || 1;
         if (value > 1) {
           value--;
           valueEl.textContent = value;
-          const item = AppState.cart.items.find((i) => i.id === itemId);
+          const item = AppState.cart.items.find(
+            (i) => getCartItemKey(i.id, i.color) === cartKey,
+          );
           if (item) item.quantity = value;
           saveCart(AppState.cart.items);
           updateOrderSummary();
@@ -1069,7 +1116,9 @@ function initQuantityControls() {
 
     if (plusBtn) {
       plusBtn.onclick = () => {
-        const item = AppState.cart.items.find((i) => i.id === itemId);
+        const item = AppState.cart.items.find(
+          (i) => getCartItemKey(i.id, i.color) === cartKey,
+        );
         const liveProd = ProductService.find(itemId);
         const knownStock =
           liveProd && Number.isFinite(Number(liveProd.stock))
@@ -1078,8 +1127,10 @@ function initQuantityControls() {
               ? Number(item.stock)
               : 99;
         const maxQty = Math.max(1, Math.min(99, knownStock));
+        const otherColorsQty = getCartQtyForProduct(itemId, cartKey);
+        const maxForThisLine = Math.max(1, maxQty - otherColorsQty);
         let value = parseInt(valueEl.textContent, 10) || 1;
-        if (value >= maxQty) {
+        if (value >= maxForThisLine) {
           showToast(
             "Stock limit reached",
             knownStock < 99
@@ -1103,7 +1154,7 @@ function initRemoveButtons() {
   document.querySelectorAll(".cart-item__remove").forEach((btn) => {
     btn.onclick = () => {
       const cartItem = btn.closest(".cart-item");
-      const itemId = cartItem?.dataset.itemId;
+      const cartKey = cartItem?.dataset.cartKey;
       const divider = cartItem?.nextElementSibling;
 
       if (cartItem) {
@@ -1111,7 +1162,9 @@ function initRemoveButtons() {
         cartItem.style.opacity = "0";
         cartItem.style.transform = "translateX(-20px)";
         setTimeout(() => {
-          const idx = AppState.cart.items.findIndex((i) => i.id === itemId);
+          const idx = AppState.cart.items.findIndex(
+            (i) => getCartItemKey(i.id, i.color) === cartKey,
+          );
           if (idx > -1) {
             AppState.cart.items.splice(idx, 1);
             saveCart(AppState.cart.items);
@@ -2100,12 +2153,16 @@ async function submitPaymentAndOrder() {
     AppState.checkout.proofOfPayment = null;
 
     // Remove only the items that were checked out, keeping any unselected items in the cart
-    const orderedIds = new Set(itemsToOrder.map((i) => String(i.id)));
+    const orderedKeys = new Set(
+      itemsToOrder.map((i) => getCartItemKey(i.id, i.color)),
+    );
     AppState.cart.items = AppState.cart.items.filter(
-      (i) => !orderedIds.has(String(i.id)),
+      (i) => !orderedKeys.has(getCartItemKey(i.id, i.color)),
     );
     AppState.cart.selectedIds = new Set(
-      AppState.cart.items.filter((i) => i.selected).map((i) => String(i.id)),
+      AppState.cart.items
+        .filter((i) => i.selected)
+        .map((i) => getCartItemKey(i.id, i.color)),
     );
     saveCart(AppState.cart.items);
     updateCartCount(AppState.cart.items.length);
@@ -2558,6 +2615,23 @@ async function initProductDetail() {
     return "";
   };
 
+  const syncDetailAddBtn = () => {
+    if (!addBtn || !product.inStock) return;
+    const currentKey = getCartItemKey(product.id, selectedColor);
+    const inCartForColor = AppState.cart.items.some(
+      (i) => getCartItemKey(i.id, i.color) === currentKey,
+    );
+    if (inCartForColor) {
+      addBtn.classList.remove("btn--primary");
+      addBtn.classList.add("btn--added");
+      addBtn.textContent = selectedColor ? `✓ Added (${selectedColor})` : "✓ Added";
+    } else {
+      addBtn.classList.remove("btn--added");
+      addBtn.classList.add("btn--primary");
+      addBtn.textContent = "Add to Cart";
+    }
+  };
+
   if (colorsWrap) {
     if (availableColors.length > 0 && product.inStock) {
       colorsWrap.hidden = false;
@@ -2593,18 +2667,7 @@ async function initProductDetail() {
             selectedColor = btn.dataset.colorChoice || "";
             colorsWrap.classList.remove("has-error");
             renderColorChoices();
-            const existing = AppState.cart.items.find((i) => i.id === product.id);
-            if (existing && addBtn) {
-              if (existing.color !== selectedColor) {
-                addBtn.classList.remove("btn--added");
-                addBtn.classList.add("btn--primary");
-                addBtn.textContent = "Update Color in Cart";
-              } else {
-                addBtn.classList.remove("btn--primary");
-                addBtn.classList.add("btn--added");
-                addBtn.textContent = "✓ Added";
-              }
-            }
+            syncDetailAddBtn();
           });
         });
       };
@@ -2625,11 +2688,7 @@ async function initProductDetail() {
       return;
     }
 
-    const isAlreadyInCart = AppState.cart.items.some((i) => i.id === product.id);
-    if (isAlreadyInCart) {
-      addBtn.classList.add("btn--added");
-      addBtn.textContent = "✓ Added";
-    }
+    syncDetailAddBtn();
 
     addBtn.onclick = (e) => {
       e.preventDefault();
@@ -2639,8 +2698,9 @@ async function initProductDetail() {
         return;
       }
 
+      const cartKey = getCartItemKey(product.id, selectedColor);
       const quantity = Math.min(
-        product.stock,
+        Math.min(99, product.stock),
         Math.max(
           1,
           parseInt(
@@ -2651,28 +2711,28 @@ async function initProductDetail() {
       );
 
       const existingIdx = AppState.cart.items.findIndex(
-        (i) => i.id === product.id,
+        (i) => getCartItemKey(i.id, i.color) === cartKey,
       );
       if (existingIdx > -1) {
-        if (
-          availableColors.length > 0 &&
-          AppState.cart.items[existingIdx].color !== selectedColor
-        ) {
-          AppState.cart.items[existingIdx].color = selectedColor;
-          AppState.cart.items[existingIdx].quantity = quantity;
-          addBtn.classList.remove("btn--primary");
-          addBtn.classList.add("btn--added");
-          addBtn.textContent = "✓ Added";
-          showToast("Cart updated", `${product.name} (${selectedColor})`);
-        } else {
-          AppState.cart.items.splice(existingIdx, 1);
-          AppState.cart.selectedIds.delete(product.id);
-          addBtn.classList.remove("btn--added");
-          addBtn.classList.add("btn--primary");
-          addBtn.textContent = "Add to Cart";
-          showToast("Removed from cart", product.name);
-        }
+        AppState.cart.items.splice(existingIdx, 1);
+        AppState.cart.selectedIds.delete(cartKey);
+        syncDetailAddBtn();
+        showToast(
+          "Removed from cart",
+          selectedColor ? `${product.name} (${selectedColor})` : product.name,
+        );
       } else {
+        const otherColorsQty = getCartQtyForProduct(product.id, cartKey);
+        const remainingStock = Math.max(0, Math.min(99, product.stock) - otherColorsQty);
+        if (remainingStock <= 0 || quantity > remainingStock) {
+          showToast(
+            "Stock limit reached",
+            remainingStock <= 0
+              ? `You already have all ${product.stock} available units of ${product.name} in your cart.`
+              : `Only ${remainingStock} more unit(s) of ${product.name} can be added.`,
+          );
+          return;
+        }
         AppState.cart.items.push({
           id: product.id,
           name: product.name,
@@ -2684,10 +2744,8 @@ async function initProductDetail() {
           quantity,
           selected: true,
         });
-        AppState.cart.selectedIds.add(product.id);
-        addBtn.classList.remove("btn--primary");
-        addBtn.classList.add("btn--added");
-        addBtn.textContent = "✓ Added";
+        AppState.cart.selectedIds.add(cartKey);
+        syncDetailAddBtn();
         showToast(
           "Added to Cart!",
           selectedColor ? `${product.name} (${selectedColor})` : product.name,
