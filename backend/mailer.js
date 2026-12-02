@@ -427,6 +427,8 @@ function renderOrderItemsHtmlRows(items = [], srcByImagePath = new Map()) {
   return (items || [])
     .map((item) => {
       const name = String(item?.name || 'Product');
+      const color = String(item?.color || '').trim();
+      const displayName = color ? `${name} (${color})` : name;
       const qty = Math.max(1, Number(item?.qty ?? item?.quantity) || 1);
       const price = Number(item?.price) || 0;
       const lineTotal = price * qty;
@@ -444,7 +446,7 @@ function renderOrderItemsHtmlRows(items = [], srcByImagePath = new Map()) {
             ${thumbHtml}
           </td>
           <td style="padding:10px 8px 10px 0;border-bottom:1px solid #eef3f0;vertical-align:middle;">
-            <div style="font-weight:600;color:#12301f;font-size:14px;">${escapeHtml(name)}</div>
+            <div style="font-weight:600;color:#12301f;font-size:14px;">${escapeHtml(displayName)}</div>
             <div style="font-size:12px;color:#5c7366;margin-top:2px;">Qty: ${qty} &times; ${escapeHtml(formatPeso(price))}</div>
           </td>
           <td style="padding:10px 0;border-bottom:1px solid #eef3f0;text-align:right;font-weight:600;color:#0f6b36;white-space:nowrap;vertical-align:middle;">
@@ -546,7 +548,7 @@ async function sendOrderConfirmationEmail({ order, trackingUrl, statusApiUrl }) 
   const addressLabel = pickup ? 'Pickup Location' : 'Delivery Address';
   const subject = `Order #${order.id} received — NIHAYA`;
   const itemsText = (order.items || [])
-    .map((i) => `- ${i.name} x ${i.qty} (${formatPeso(i.price * i.qty)})`)
+    .map((i) => `- ${i.name}${i.color ? ` (${i.color})` : ''} x ${i.qty} (${formatPeso(i.price * i.qty)})`)
     .join('\n');
 
   const text = [
@@ -630,7 +632,7 @@ async function sendAdminNewOrderEmail({ to, order, adminOrdersUrl }) {
   const addressLabel = pickup ? 'Pickup Location' : 'Delivery Address';
   const subject = `New Order #${order.id} (${formatPeso(order.total)}) — NIHAYA Admin`;
   const itemsText = (order.items || [])
-    .map((i) => `- ${i.name} x ${i.qty} (${formatPeso(i.price * i.qty)})`)
+    .map((i) => `- ${i.name}${i.color ? ` (${i.color})` : ''} x ${i.qty} (${formatPeso(i.price * i.qty)})`)
     .join('\n');
 
   const text = [

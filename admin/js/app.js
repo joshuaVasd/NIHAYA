@@ -1967,6 +1967,50 @@
     const selectedCategory = editing?.category || catList[0]?.name || 'Cellphone';
     const sp = editing?.specs || {};
     const specDraft = Object.assign({}, sp);
+    let productColors = Array.isArray(editing?.colors)
+      ? editing.colors.map((c) => String(c || '').trim()).filter(Boolean)
+      : [];
+    const PRESET_COLORS = [
+      'Black',
+      'White',
+      'Silver',
+      'Gold',
+      'Yellow',
+      'Blue',
+      'Green',
+      'Purple',
+      'Pink',
+      'Red',
+    ];
+    const COLOR_SWATCH_MAP = {
+      black: '#1f2937',
+      white: '#f9fafb',
+      silver: '#cbd5e1',
+      gray: '#94a3b8',
+      grey: '#94a3b8',
+      'space gray': '#4b5563',
+      gold: '#d4af37',
+      yellow: '#facc15',
+      blue: '#2563eb',
+      navy: '#1e3a8a',
+      green: '#15803d',
+      purple: '#7e22ce',
+      lavender: '#c084fc',
+      pink: '#ec4899',
+      red: '#dc2626',
+      orange: '#f97316',
+      titanium: '#9ca3af',
+      midnight: '#111827',
+      starlight: '#f3f0e6',
+    };
+    const resolveColorHex = (name) => {
+      const lower = String(name || '').trim().toLowerCase();
+      if (COLOR_SWATCH_MAP[lower]) return COLOR_SWATCH_MAP[lower];
+      for (const [key, hex] of Object.entries(COLOR_SWATCH_MAP)) {
+        if (lower.includes(key)) return hex;
+      }
+      return '';
+    };
 
     const SPEC_TEMPLATES = {
       cellphone: [
@@ -2166,6 +2210,33 @@
               </div>
 
               <div style="border-top:1px solid #e6f0ea;padding-top:14px">
+                <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap">
+                  <strong style="font-size:15px;color:var(--primary)">Available Colors</strong>
+                  <span style="font-size:11.5px;color:var(--ink-subtle)">Buyers can choose from these colors on the product page</span>
+                </div>
+                <div class="color-manager-input-row">
+                  <input
+                    id="ap-color-input"
+                    type="text"
+                    class="figma-input"
+                    placeholder="Type a color (e.g. Yellow, Midnight Black) and click Add"
+                  />
+                  <button type="button" id="ap-color-add-btn" class="btn-outline" style="height:40px;padding:0 16px;white-space:nowrap">
+                    + Add Color
+                  </button>
+                </div>
+                <div id="ap-colors-presets" class="color-manager-presets">
+                  ${PRESET_COLORS.map((c) => {
+                    const hex = resolveColorHex(c);
+                    return `<button type="button" class="color-preset-btn" data-preset-color="${UI.esc(c)}">${
+                      hex ? `<span class="color-swatch-dot" style="background:${hex}"></span>` : ''
+                    }${UI.esc(c)}</button>`;
+                  }).join('')}
+                </div>
+                <div id="ap-colors-list" class="color-manager-list"></div>
+              </div>
+
+              <div style="border-top:1px solid #e6f0ea;padding-top:14px">
                 <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap">
                   <strong style="font-size:15px;color:var(--primary)">Specifications</strong>
                   <span id="ap-spec-chip" class="chip" style="font-size:11.5px;padding:3px 10px">${UI.esc(selectedCategory)}</span>
@@ -2227,6 +2298,90 @@
     }
 
     renderSpecFields(selectedCategory);
+
+    function renderColorTags() {
+      const listEl = document.getElementById('ap-colors-list');
+      const presetWrap = document.getElementById('ap-colors-presets');
+      if (presetWrap) {
+        const lowerSet = new Set(productColors.map((c) => c.toLowerCase()));
+        presetWrap.querySelectorAll('[data-preset-color]').forEach((btn) => {
+          btn.classList.toggle('active', lowerSet.has(btn.dataset.presetColor.toLowerCase()));
+        });
+      }
+      if (!listEl) return;
+      if (productColors.length === 0) {
+        listEl.innerHTML =
+          '<span style="font-size:12px;color:var(--ink-subtle)">No color choices added yet (optional).</span>';
+        return;
+      }
+      listEl.innerHTML = productColors
+        .map((color, idx) => {
+          const hex = resolveColorHex(color);
+          return `
+            <span class="color-tag-pill">
+              ${hex ? `<span class="color-swatch-dot" style="background:${hex}"></span>` : ''}
+              <span>${UI.esc(color)}</span>
+              <button type="button" class="color-tag-remove" data-remove-color="${idx}" aria-label="Remove ${UI.esc(color)}">&times;</button>
+            </span>`;
+        })
+        .join('');
+
+      listEl.querySelectorAll('[data-remove-color]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.dataset.removeColor);
+          productColors.splice(idx, 1);
+          renderColorTags();
+        });
+      });
+    }
+
+    function addColorsFromString(raw) {
+      const parts = String(raw || '')
+        .split(',')
+        .map((s) => s.trim().slice(0, 40))
+        .filter(Boolean);
+      if (parts.length === 0) return;
+      const existingLower = new Set(productColors.map((c) => c.toLowerCase()));
+      for (const p of parts) {
+        if (productColors.length >= 20) break;
+        if (!existingLower.has(p.toLowerCase())) {
+          existingLower.add(p.toLowerCase());
+          productColors.push(p);
+        }
+      }
+      renderColorTags();
+    }
+
+    const colorInputEl = root.querySelector('#ap-color-input');
+    root.querySelector('#ap-color-add-btn')?.addEventListener('click', () => {
+      if (!colorInputEl) return;
+      addColorsFromString(colorInputEl.value);
+      colorInputEl.value = '';
+      colorInputEl.focus();
+    });
+
+    colorInputEl?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        addColorsFromString(colorInputEl.value);
+        colorInputEl.value = '';
+      }
+    });
+
+    root.querySelectorAll('[data-preset-color]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const val = btn.dataset.presetColor;
+        const idx = productColors.findIndex((c) => c.toLowerCase() === val.toLowerCase());
+        if (idx > -1) {
+          productColors.splice(idx, 1);
+          renderColorTags();
+        } else {
+          addColorsFromString(val);
+        }
+      });
+    });
+
+    renderColorTags();
 
     root.querySelector('#ap-category').addEventListener('change', (e) => {
       renderSpecFields(e.target.value);
@@ -2429,6 +2584,10 @@
         const val = String(input.value || '').trim();
         if (key && val) collectedSpecs[key] = val;
       });
+      if (colorInputEl && colorInputEl.value.trim()) {
+        addColorsFromString(colorInputEl.value);
+        colorInputEl.value = '';
+      }
       const payload = {
         name: String(fd.get('name') || '').trim(),
         category: fd.get('category'),
@@ -2439,6 +2598,7 @@
         visibilityStatus,
         image: mainImage,
         gallery: galleryImages.filter(Boolean),
+        colors: productColors,
         description: fd.get('description'),
         boxContents: fd.get('boxContents'),
         specs: collectedSpecs,
@@ -3425,8 +3585,9 @@
     if (Array.isArray(o?.items) && o.items.length > 0) {
       const first = o.items[0];
       const qty = Math.max(1, Number(first.qty ?? first.quantity) || 1);
-      if (o.items.length === 1) return `${first.name || 'Product'} × ${qty}`;
-      return `${first.name || 'Product'} × ${qty} + ${o.items.length - 1} more`;
+      const label = `${first.name || 'Product'}${first.color ? ` (${first.color})` : ''}`;
+      if (o.items.length === 1) return `${label} × ${qty}`;
+      return `${label} × ${qty} + ${o.items.length - 1} more`;
     }
     return String(o?.item || 'No items');
   }
@@ -3755,9 +3916,10 @@
         .map((it) => {
           const itemQty = Math.max(1, Number(it.qty ?? it.quantity) || 1);
           const lineTotal = (Number(it.price) || 0) * itemQty;
+          const colorSuffix = it.color ? ` (${UI.esc(it.color)})` : '';
           return `
             <div class="figma-cust-row">
-              <span class="figma-cust-label">${UI.esc(it.name || 'Product')} &times; ${itemQty}</span>
+              <span class="figma-cust-label">${UI.esc(it.name || 'Product')}${colorSuffix} &times; ${itemQty}</span>
               <span class="figma-cust-val">${UI.formatPeso(lineTotal)}</span>
             </div>`;
         })
@@ -3865,7 +4027,7 @@
                   const unit = Number(it.price) || 0;
                   return `
                     <tr>
-                      <td>${UI.esc(it.name || 'Product')}</td>
+                      <td>${UI.esc(it.name || 'Product')}${it.color ? ` (${UI.esc(it.color)})` : ''}</td>
                       <td class="num">${qty}</td>
                       <td class="num">${UI.formatPeso(unit)}</td>
                       <td class="num">${UI.formatPeso(unit * qty)}</td>

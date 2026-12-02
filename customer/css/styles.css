@@ -3724,3 +3724,68 @@ body[data-page="home"] .site-footer {
   margin-bottom: 16px;
 }
 
+/* ---------- Product Color Choices (Product Detail & Cart) ---------- */
+.product-detail__colors {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.color-options-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.color-option-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border-radius: var(--radius-full);
+  border: 1.5px solid var(--color-border, #d5e2da);
+  background: var(--color-white);
+  color: var(--color-text-dark);
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.color-option-btn:hover {
+  border-color: var(--color-primary);
+  background: #f4faf6;
+}
+
+.color-option-btn--selected {
+  border-color: var(--color-primary);
+  background: #edf7f1;
+  color: var(--color-primary);
+  font-weight: 600;
+  box-shadow: 0 0 0 2px rgba(15, 107, 54, 0.15);
+}
+
+.color-option-dot {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.2);
+  flex-shrink: 0;
+}
+
+.product-detail__colors.has-error .form-error {
+  display: block;
+}
+
+.product-detail__colors.has-error .color-option-btn {
+  border-color: var(--color-danger);
+}
+
+.cart-item__color {
+  display: inline-block;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--color-primary);
+  margin-top: 2px;
+}
+

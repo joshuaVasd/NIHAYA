@@ -379,6 +379,27 @@ function cleanEmail(value, { required = true } = {}) {
   return email;
 }
 
+function cleanColors(rawColors) {
+  let list = [];
+  if (Array.isArray(rawColors)) {
+    list = rawColors;
+  } else if (typeof rawColors === 'string') {
+    list = rawColors.split(',');
+  }
+  const seen = new Set();
+  const out = [];
+  for (const item of list) {
+    const val = String(item ?? '').trim().slice(0, 40);
+    if (!val) continue;
+    const key = val.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(val);
+    if (out.length >= 20) break;
+  }
+  return out;
+}
+
 function cleanSpecs(rawSpecs) {
   if (!rawSpecs || typeof rawSpecs !== 'object' || Array.isArray(rawSpecs)) return {};
   const allowedKeys = [
@@ -1249,18 +1270,27 @@ async function handleApiRequest(req, res, parsedUrl) {
         throw new HttpError(400, 'Order must contain between 1 and 50 items.');
       }
 
-      // Consolidate duplicate product IDs in the cart so stock is verified accurately
+      // Consolidate duplicate (productId, color) lines while tracking total qty per productId for stock verification
       const qtyByProductId = new Map();
+      const lineItemsByKey = new Map();
       for (const reqItem of rawItems) {
         if (!reqItem || typeof reqItem !== 'object') {
           throw new HttpError(400, 'Invalid item in order.');
         }
         const prodId = cleanText(reqItem.id, 64, 'Product ID', { required: true });
+        const color = cleanText(reqItem.color, 40, 'Color');
         const qty = Number(reqItem.quantity);
         if (!Number.isInteger(qty) || qty < 1 || qty > 99) {
           throw new HttpError(400, 'Item quantity must be an integer between 1 and 99.');
         }
         qtyByProductId.set(prodId, (qtyByProductId.get(prodId) || 0) + qty);
+        const lineKey = `${prodId}::${color.toLowerCase()}`;
+        const prev = lineItemsByKey.get(lineKey);
+        if (prev) {
+          prev.qty += qty;
+        } else {
+          lineItemsByKey.set(lineKey, { prodId, color, qty });
+        }
       }
 
       const proofOfPayment = body.proofOfPayment
@@ -1270,10 +1300,11 @@ async function handleApiRequest(req, res, parsedUrl) {
       // Atomic DB transaction: verify published status, verify stock, compute server prices, decrement stock, save order
       const createdRow = runInTransaction(() => {
         const verifiedItems = [];
+        const prodRowById = new Map();
         let subtotal = 0;
         const now = new Date().toISOString();
 
-        for (const [prodId, qty] of qtyByProductId.entries()) {
+        for (const [prodId, totalQty] of qtyByProductId.entries()) {
           const prodRow = db
             .prepare(
               `SELECT * FROM products
@@ -1287,7 +1318,7 @@ async function handleApiRequest(req, res, parsedUrl) {
             throw new HttpError(400, 'One or more items in your cart are unavailable or no longer published.');
           }
 
-          if (Number(prodRow.stock) < qty) {
+          if (Number(prodRow.stock) < totalQty) {
             throw new HttpError(
               409,
               `Insufficient stock for "${prodRow.name}". Only ${prodRow.stock} available.`
@@ -1304,19 +1335,49 @@ async function handleApiRequest(req, res, parsedUrl) {
                    updated_at = ?
                WHERE id = ? AND stock >= ?`
             )
-            .run(qty, qty, qty, now, prodId, qty);
+            .run(totalQty, totalQty, totalQty, now, prodId, totalQty);
 
           if (!updateRes || updateRes.changes !== 1) {
             throw new HttpError(409, `Insufficient stock for "${prodRow.name}". Please refresh your cart.`);
           }
 
+          prodRowById.set(prodId, prodRow);
+        }
+
+        for (const line of lineItemsByKey.values()) {
+          const prodRow = prodRowById.get(line.prodId);
+          let allowedColors = [];
+          try {
+            const parsed = JSON.parse(prodRow.colors_json || '[]');
+            if (Array.isArray(parsed)) {
+              allowedColors = parsed.map((c) => String(c || '').trim()).filter(Boolean);
+            }
+          } catch {
+            allowedColors = [];
+          }
+          let resolvedColor = line.color;
+          if (allowedColors.length > 0) {
+            if (!resolvedColor && allowedColors.length === 1) {
+              resolvedColor = allowedColors[0];
+            } else if (!resolvedColor) {
+              throw new HttpError(400, `Please select a color for "${prodRow.name}".`);
+            } else {
+              const matched = allowedColors.find((c) => c.toLowerCase() === resolvedColor.toLowerCase());
+              if (!matched) {
+                throw new HttpError(400, `Selected color "${resolvedColor}" is not available for "${prodRow.name}".`);
+              }
+              resolvedColor = matched;
+            }
+          }
+
           // Authoritative price strictly from SQLite (never trusts frontend price)
           const unitPrice = Number(prodRow.price);
-          subtotal += unitPrice * qty;
+          subtotal += unitPrice * line.qty;
           verifiedItems.push({
             productId: prodRow.id,
             name: prodRow.name,
-            qty,
+            color: resolvedColor,
+            qty: line.qty,
             price: unitPrice,
             image: prodRow.image || '',
           });
@@ -1927,6 +1988,7 @@ async function handleApiRequest(req, res, parsedUrl) {
         }
 
         const specs = cleanSpecs(body.specs);
+        const colors = cleanColors(body.colors);
         const brand = cleanText(body.brand ?? specs.brand ?? 'NIHAYA', 80, 'Brand') || 'NIHAYA';
         const description = cleanText(body.description, 3000, 'Description');
         const boxContents = cleanText(body.boxContents, 500, 'Box contents');
@@ -1946,8 +2008,8 @@ async function handleApiRequest(req, res, parsedUrl) {
           `INSERT INTO products (
              id, name, slug, category, brand, description, box_contents,
              price, stock, sales, featured, show_on_website, visibility_status,
-             image, gallery_json, specs_json, created_at, updated_at
-           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?)`
+             image, gallery_json, colors_json, specs_json, created_at, updated_at
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         ).run(
           id,
           name,
@@ -1963,6 +2025,7 @@ async function handleApiRequest(req, res, parsedUrl) {
           visibilityStatus,
           image,
           JSON.stringify(gallery),
+          JSON.stringify(colors),
           JSON.stringify(specs),
           now,
           now
@@ -2120,12 +2183,16 @@ async function handleApiRequest(req, res, parsedUrl) {
           body.gallery !== undefined
             ? JSON.stringify(persistGallery(body.gallery))
             : existing.gallery_json;
+        const colorsJson =
+          body.colors !== undefined
+            ? JSON.stringify(cleanColors(body.colors))
+            : existing.colors_json || '[]';
 
         db.prepare(
           `UPDATE products
            SET name = ?, slug = ?, category = ?, brand = ?, description = ?, box_contents = ?,
                price = ?, stock = ?, featured = ?, show_on_website = ?, visibility_status = ?,
-               image = ?, gallery_json = ?, specs_json = ?, updated_at = ?
+               image = ?, gallery_json = ?, colors_json = ?, specs_json = ?, updated_at = ?
            WHERE id = ?`
         ).run(
           name,
@@ -2141,6 +2208,7 @@ async function handleApiRequest(req, res, parsedUrl) {
           visibilityStatus,
           image,
           galleryJson,
+          colorsJson,
           JSON.stringify(specs),
           new Date().toISOString(),
           id

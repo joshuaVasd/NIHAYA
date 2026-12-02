@@ -87,6 +87,9 @@ function normalizeProduct(p) {
     gallery: Array.isArray(p.gallery)
       ? p.gallery.map(resolveMediaUrl).filter(Boolean)
       : [],
+    colors: Array.isArray(p.colors)
+      ? p.colors.map((c) => String(c || "").trim()).filter(Boolean)
+      : [],
     sales: Number(p.sales) || 0,
     date: p.createdAt || new Date().toISOString(),
   };
@@ -727,11 +730,20 @@ async function addToCart(productId, button) {
     button.textContent = "Add to Cart";
     showToast("Removed from cart", product.name);
   } else {
+    if (Array.isArray(product.colors) && product.colors.length > 1) {
+      window.location.href = `product-detail.html?id=${encodeURIComponent(product.id)}`;
+      return;
+    }
+    const defaultColor =
+      Array.isArray(product.colors) && product.colors.length === 1
+        ? product.colors[0]
+        : "";
     // Add to cart
     AppState.cart.items.push({
       id: String(product.id),
       name: product.name,
       brand: product.brand,
+      color: defaultColor,
       price: product.price,
       image: product.image || "",
       quantity: 1,
@@ -805,6 +817,7 @@ function renderCartPage() {
             <span class="cart-item__price">${formatCurrency(item.price)}</span>
           </div>
           <span class="cart-item__brand">${escapeHtml(item.brand || "NIHAYA")}</span>
+          ${item.color ? `<span class="cart-item__color">Color: ${escapeHtml(item.color)}</span>` : ""}
           <div class="quantity-control">
             <span class="quantity-control__btn" role="button" aria-label="Decrease quantity">−</span>
             <span class="quantity-control__value">${item.quantity || 1}</span>
@@ -1042,7 +1055,7 @@ function renderCheckoutSummary() {
     itemsHtml += `
       <div class="order-summary__item">
         <div class="order-summary__thumb">${thumbImg}</div>
-        <span class="order-summary__item-name">${escapeHtml(item.name)} × ${item.quantity || 1}</span>
+        <span class="order-summary__item-name">${escapeHtml(item.name)}${item.color ? ` (${escapeHtml(item.color)})` : ""} × ${item.quantity || 1}</span>
         <span class="order-summary__item-price">${formatCurrency(itemTotal)}</span>
       </div>
     `;
@@ -1876,6 +1889,7 @@ async function submitPaymentAndOrder() {
       items: itemsToOrder.map((i) => ({
         id: i.id,
         name: i.name,
+        color: i.color || "",
         quantity: Number(i.quantity || 1),
       })),
     };
@@ -2331,6 +2345,102 @@ async function initProductDetail() {
   const addBtn = document.querySelector(
     ".product-detail__actions .btn--add-to-cart",
   );
+  const colorsWrap = document.getElementById("product-detail-colors-wrap");
+  const availableColors = Array.isArray(product.colors) ? product.colors : [];
+  const existingCartItem = AppState.cart.items.find((i) => i.id === product.id);
+  let selectedColor =
+    existingCartItem?.color && availableColors.includes(existingCartItem.color)
+      ? existingCartItem.color
+      : availableColors.length === 1
+        ? availableColors[0]
+        : "";
+
+  const COLOR_SWATCH_MAP = {
+    black: "#1f2937",
+    white: "#f9fafb",
+    silver: "#cbd5e1",
+    gray: "#94a3b8",
+    grey: "#94a3b8",
+    "space gray": "#4b5563",
+    gold: "#d4af37",
+    yellow: "#facc15",
+    blue: "#2563eb",
+    navy: "#1e3a8a",
+    green: "#15803d",
+    purple: "#7e22ce",
+    lavender: "#c084fc",
+    pink: "#ec4899",
+    red: "#dc2626",
+    orange: "#f97316",
+    titanium: "#9ca3af",
+    midnight: "#111827",
+    starlight: "#f3f0e6",
+  };
+  const resolveColorHex = (name) => {
+    const lower = String(name || "").trim().toLowerCase();
+    if (COLOR_SWATCH_MAP[lower]) return COLOR_SWATCH_MAP[lower];
+    for (const [key, hex] of Object.entries(COLOR_SWATCH_MAP)) {
+      if (lower.includes(key)) return hex;
+    }
+    return "";
+  };
+
+  if (colorsWrap) {
+    if (availableColors.length > 0 && product.inStock) {
+      colorsWrap.hidden = false;
+      const renderColorChoices = () => {
+        colorsWrap.innerHTML = `
+          <p class="product-detail__qty-label">
+            Color${selectedColor ? `: <strong style="color:var(--color-primary)">${escapeHtml(selectedColor)}</strong>` : " *"}
+          </p>
+          <div class="color-options-grid" role="radiogroup" aria-label="Choose product color">
+            ${availableColors
+              .map((c) => {
+                const hex = resolveColorHex(c);
+                const isSelected = selectedColor === c;
+                return `
+                  <button
+                    type="button"
+                    class="color-option-btn ${isSelected ? "color-option-btn--selected" : ""}"
+                    data-color-choice="${escapeHtml(c)}"
+                    role="radio"
+                    aria-checked="${isSelected}"
+                  >
+                    ${hex ? `<span class="color-option-dot" style="background:${hex}"></span>` : ""}
+                    <span>${escapeHtml(c)}</span>
+                  </button>`;
+              })
+              .join("")}
+          </div>
+          <span class="form-error" id="product-color-error" role="alert">Please select a color before adding to cart.</span>
+        `;
+
+        colorsWrap.querySelectorAll("[data-color-choice]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            selectedColor = btn.dataset.colorChoice || "";
+            colorsWrap.classList.remove("has-error");
+            renderColorChoices();
+            const existing = AppState.cart.items.find((i) => i.id === product.id);
+            if (existing && addBtn) {
+              if (existing.color !== selectedColor) {
+                addBtn.classList.remove("btn--added");
+                addBtn.classList.add("btn--primary");
+                addBtn.textContent = "Update Color in Cart";
+              } else {
+                addBtn.classList.remove("btn--primary");
+                addBtn.classList.add("btn--added");
+                addBtn.textContent = "✓ Added";
+              }
+            }
+          });
+        });
+      };
+      renderColorChoices();
+    } else {
+      colorsWrap.hidden = true;
+      colorsWrap.innerHTML = "";
+    }
+  }
 
   if (addBtn) {
     if (!product.inStock) {
@@ -2350,6 +2460,12 @@ async function initProductDetail() {
 
     addBtn.onclick = (e) => {
       e.preventDefault();
+      if (availableColors.length > 0 && !selectedColor) {
+        colorsWrap?.classList.add("has-error");
+        colorsWrap?.scrollIntoView({ behavior: "smooth", block: "center" });
+        return;
+      }
+
       const quantity = Math.min(
         product.stock,
         Math.max(
@@ -2365,17 +2481,30 @@ async function initProductDetail() {
         (i) => i.id === product.id,
       );
       if (existingIdx > -1) {
-        AppState.cart.items.splice(existingIdx, 1);
-        AppState.cart.selectedIds.delete(product.id);
-        addBtn.classList.remove("btn--added");
-        addBtn.classList.add("btn--primary");
-        addBtn.textContent = "Add to Cart";
-        showToast("Removed from cart", product.name);
+        if (
+          availableColors.length > 0 &&
+          AppState.cart.items[existingIdx].color !== selectedColor
+        ) {
+          AppState.cart.items[existingIdx].color = selectedColor;
+          AppState.cart.items[existingIdx].quantity = quantity;
+          addBtn.classList.remove("btn--primary");
+          addBtn.classList.add("btn--added");
+          addBtn.textContent = "✓ Added";
+          showToast("Cart updated", `${product.name} (${selectedColor})`);
+        } else {
+          AppState.cart.items.splice(existingIdx, 1);
+          AppState.cart.selectedIds.delete(product.id);
+          addBtn.classList.remove("btn--added");
+          addBtn.classList.add("btn--primary");
+          addBtn.textContent = "Add to Cart";
+          showToast("Removed from cart", product.name);
+        }
       } else {
         AppState.cart.items.push({
           id: product.id,
           name: product.name,
           brand: product.brand,
+          color: selectedColor,
           price: product.price,
           image: product.image || "",
           quantity,
@@ -2385,7 +2514,12 @@ async function initProductDetail() {
         addBtn.classList.remove("btn--primary");
         addBtn.classList.add("btn--added");
         addBtn.textContent = "✓ Added";
-        showToast("Added to Cart!", product.name, "View Cart", "cart.html");
+        showToast(
+          "Added to Cart!",
+          selectedColor ? `${product.name} (${selectedColor})` : product.name,
+          "View Cart",
+          "cart.html",
+        );
       }
 
       saveCart(AppState.cart.items);

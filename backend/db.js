@@ -514,6 +514,7 @@ function initSchema() {
     "TEXT NOT NULL DEFAULT 'Dolor Hotel Bldg., Vinzons Ave, Daet, Camarines Norte'"
   );
   ensureColumn('payment_settings', 'pickup_hours', "TEXT NOT NULL DEFAULT 'Mon – Sun, 9:00 AM – 9:00 PM'");
+  ensureColumn('products', 'colors_json', "TEXT NOT NULL DEFAULT '[]'");
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_idempotency ON orders(idempotency_key) WHERE idempotency_key IS NOT NULL;');
   db.exec('CREATE INDEX IF NOT EXISTS idx_sessions_admin_id ON sessions(admin_id);');
   db.exec('CREATE INDEX IF NOT EXISTS idx_products_public ON products(show_on_website, visibility_status);');
@@ -640,6 +641,7 @@ function serializeProduct(row) {
   if (!row) return null;
   let gallery = [];
   let specs = {};
+  let colors = [];
   try {
     gallery = JSON.parse(row.gallery_json || '[]');
     if (!Array.isArray(gallery)) gallery = [];
@@ -651,6 +653,13 @@ function serializeProduct(row) {
     if (!specs || typeof specs !== 'object') specs = {};
   } catch {
     specs = {};
+  }
+  try {
+    colors = JSON.parse(row.colors_json || '[]');
+    if (!Array.isArray(colors)) colors = [];
+    colors = colors.map((c) => String(c || '').trim()).filter(Boolean);
+  } catch {
+    colors = [];
   }
 
   const stock = Math.max(0, Number(row.stock) || 0);
@@ -676,6 +685,7 @@ function serializeProduct(row) {
     visibilityStatus,
     image: row.image || '',
     gallery,
+    colors,
     specs,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -703,6 +713,7 @@ function serializePublicProduct(row) {
     visibilityStatus: full.visibilityStatus,
     image: full.image,
     gallery: full.gallery,
+    colors: full.colors,
     specs: full.specs,
     createdAt: full.createdAt,
   };
@@ -721,15 +732,19 @@ function serializeOrder(row) {
   const normalizedItems = items.map((i) => ({
     productId: i.productId || i.id || '',
     name: i.name || 'Product',
+    color: String(i.color || '').trim(),
     qty: Math.max(1, Number(i.qty ?? i.quantity) || 1),
     price: Number(i.price) || 0,
     image: i.image || '',
   }));
   const firstItem = normalizedItems[0];
+  const firstLabel = firstItem
+    ? `${firstItem.name}${firstItem.color ? ` (${firstItem.color})` : ''}`
+    : '';
   const itemSummary = firstItem
     ? normalizedItems.length > 1
-      ? `${firstItem.name} × ${firstItem.qty} + ${normalizedItems.length - 1} more`
-      : `${firstItem.name} × ${firstItem.qty}`
+      ? `${firstLabel} × ${firstItem.qty} + ${normalizedItems.length - 1} more`
+      : `${firstLabel} × ${firstItem.qty}`
     : 'No items';
   const totalQty = normalizedItems.reduce((sum, i) => sum + i.qty, 0);
 
