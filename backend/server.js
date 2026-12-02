@@ -563,6 +563,51 @@ function createAdminSession(adminId) {
    Static File Serving (With Server-Side Admin HTML Protection)
    ========================================================= */
 
+/** Safely removes an uploaded file in backend/uploads/ when it is no longer referenced by any active record. */
+function deleteUploadIfUnused(uploadUrl) {
+  const raw = String(uploadUrl || '').trim();
+  const match = raw.match(/^\/uploads\/([a-z0-9_-]+\.(?:png|jpg|webp|gif|pdf))$/i);
+  if (!match) return;
+  const fileName = match[1];
+  if (fileName.toLowerCase().startsWith('proof-')) return;
+
+  try {
+    const usedInProducts = Number(
+      db.prepare('SELECT COUNT(*) AS count FROM products WHERE image = ?').get(raw)?.count
+    );
+    if (usedInProducts > 0) return;
+
+    const usedInGalleries = Number(
+      db.prepare('SELECT COUNT(*) AS count FROM products WHERE gallery_json LIKE ?').get(`%"${raw}"%`)?.count
+    );
+    if (usedInGalleries > 0) return;
+
+    const usedInCategories = Number(
+      db.prepare('SELECT COUNT(*) AS count FROM categories WHERE image = ?').get(raw)?.count
+    );
+    if (usedInCategories > 0) return;
+
+    const usedInAdmins = Number(
+      db.prepare('SELECT COUNT(*) AS count FROM admins WHERE photo = ?').get(raw)?.count
+    );
+    if (usedInAdmins > 0) return;
+
+    const usedInPayment = Number(
+      db.prepare('SELECT COUNT(*) AS count FROM payment_settings WHERE qr_image = ?').get(raw)?.count
+    );
+    if (usedInPayment > 0) return;
+
+    const resolvedUploads = path.resolve(UPLOADS_DIR);
+    const fullPath = path.resolve(resolvedUploads, fileName);
+    if (!fullPath.startsWith(resolvedUploads + path.sep)) return;
+    if (fs.existsSync(fullPath) && fs.statSync(fullPath).isFile()) {
+      fs.unlinkSync(fullPath);
+    }
+  } catch {
+    // Ignore cleanup errors so API mutations still succeed cleanly
+  }
+}
+
 function serveStaticFile(req, res, baseDir, relPath, { isUpload = false, isPrivate = false } = {}) {
   const safeRel = path.normalize(relPath).replace(/^(\.\.[/\\])+/, '');
   const fullPath = path.resolve(baseDir, safeRel);
@@ -1623,11 +1668,16 @@ async function handleApiRequest(req, res, parsedUrl) {
             : auth.admin.photo;
 
         const now = new Date().toISOString();
+        const prevPhoto = auth.admin.photo;
         db.prepare(
           `UPDATE admins
            SET full_name = ?, username = ?, email = ?, mobile = ?, photo = ?, updated_at = ?
            WHERE id = ?`
         ).run(fullName, username, email, mobile, photo, now, auth.admin.id);
+
+        if (prevPhoto && prevPhoto !== photo) {
+          deleteUploadIfUnused(prevPhoto);
+        }
 
         const updated = db.prepare('SELECT * FROM admins WHERE id = ?').get(auth.admin.id);
         return sendJson(req, res, 200, serializeAdmin(updated));
@@ -1757,6 +1807,10 @@ async function handleApiRequest(req, res, parsedUrl) {
           now
         );
 
+        if (existing.qr_image && existing.qr_image !== qrImage) {
+          deleteUploadIfUnused(existing.qr_image);
+        }
+
         const updated = db.prepare('SELECT * FROM payment_settings WHERE id = 1').get();
         return sendJson(req, res, 200, serializePaymentSettings(updated));
       }
@@ -1851,6 +1905,10 @@ async function handleApiRequest(req, res, parsedUrl) {
           }
         });
 
+        if (existing.image && existing.image !== image) {
+          deleteUploadIfUnused(existing.image);
+        }
+
         return sendJson(req, res, 200, serializeCategory(db.prepare('SELECT * FROM categories WHERE id = ?').get(id)));
       }
 
@@ -1867,6 +1925,9 @@ async function handleApiRequest(req, res, parsedUrl) {
           );
         }
         db.prepare('DELETE FROM categories WHERE id = ?').run(id);
+        if (existing.image) {
+          deleteUploadIfUnused(existing.image);
+        }
         return sendJson(req, res, 200, { deleted: true, id });
       }
     }
@@ -2182,10 +2243,16 @@ async function handleApiRequest(req, res, parsedUrl) {
 
         const image =
           body.image !== undefined ? persistUploadedFile(body.image, 'prod') : existing.image;
-        const galleryJson =
-          body.gallery !== undefined
-            ? JSON.stringify(persistGallery(body.gallery))
-            : existing.gallery_json;
+        const prevGallery = (() => {
+          try {
+            const parsed = JSON.parse(existing.gallery_json || '[]');
+            return Array.isArray(parsed) ? parsed : [];
+          } catch {
+            return [];
+          }
+        })();
+        const nextGallery = body.gallery !== undefined ? persistGallery(body.gallery) : prevGallery;
+        const galleryJson = JSON.stringify(nextGallery);
         const colorsJson =
           body.colors !== undefined
             ? JSON.stringify(cleanColors(body.colors))
@@ -2217,11 +2284,35 @@ async function handleApiRequest(req, res, parsedUrl) {
           id
         );
 
+        if (existing.image && existing.image !== image) {
+          deleteUploadIfUnused(existing.image);
+        }
+        const nextGallerySet = new Set(nextGallery);
+        for (const oldImg of prevGallery) {
+          if (oldImg && !nextGallerySet.has(oldImg)) {
+            deleteUploadIfUnused(oldImg);
+          }
+        }
+
         return sendJson(req, res, 200, serializeProduct(db.prepare('SELECT * FROM products WHERE id = ?').get(id)));
       }
 
       if (method === 'DELETE') {
+        const oldGallery = (() => {
+          try {
+            const parsed = JSON.parse(existing.gallery_json || '[]');
+            return Array.isArray(parsed) ? parsed : [];
+          } catch {
+            return [];
+          }
+        })();
         db.prepare('DELETE FROM products WHERE id = ?').run(id);
+        if (existing.image) {
+          deleteUploadIfUnused(existing.image);
+        }
+        for (const oldImg of oldGallery) {
+          if (oldImg) deleteUploadIfUnused(oldImg);
+        }
         return sendJson(req, res, 200, { deleted: true, id });
       }
     }
