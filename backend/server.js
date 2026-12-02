@@ -1855,6 +1855,17 @@ async function handleApiRequest(req, res, parsedUrl) {
       }
 
       if (method === 'DELETE') {
+        const linkedCount =
+          Number(
+            db.prepare('SELECT COUNT(*) AS count FROM products WHERE LOWER(category) = LOWER(?)').get(existing.name)
+              ?.count
+          ) || 0;
+        if (linkedCount > 0) {
+          throw new HttpError(
+            409,
+            `Cannot delete category "${existing.name}" because ${linkedCount} ${linkedCount === 1 ? 'product is' : 'products are'} still assigned to it. Reassign or delete ${linkedCount === 1 ? 'that product' : 'those products'} first.`
+          );
+        }
         db.prepare('DELETE FROM categories WHERE id = ?').run(id);
         return sendJson(req, res, 200, { deleted: true, id });
       }
