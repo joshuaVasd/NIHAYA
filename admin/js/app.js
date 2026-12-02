@@ -943,6 +943,28 @@
     setTimeout(() => el.remove(), 3400);
   }
 
+  function flashToast(message, type = 'success') {
+    try {
+      sessionStorage.setItem('nihaya_admin_flash_toast', JSON.stringify({ message, type }));
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  function consumeFlashToast() {
+    try {
+      const raw = sessionStorage.getItem('nihaya_admin_flash_toast');
+      if (!raw) return;
+      sessionStorage.removeItem('nihaya_admin_flash_toast');
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.message) {
+        toast(parsed.message, parsed.type || 'success');
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }
+
   /** Opens the shared modal overlay with the requested title, body HTML, footer, and size preset. */
   function openModal({ title, subtitle = '', bodyHTML = '', footerHTML = '', size = 'md' }) {
     const root = document.getElementById('modal-root');
@@ -1109,6 +1131,8 @@
     sortIndicator,
     setButtonBusy,
     toast,
+    flashToast,
+    consumeFlashToast,
     openModal,
     closeModal,
     confirmDialog,
@@ -2567,7 +2591,7 @@
         onConfirm: async () => {
           try {
             await products.remove(editing.id);
-            UI.toast(`Deleted "${editing.name}".`);
+            UI.flashToast(`Deleted "${editing.name}".`);
             window.location.href = './products.html?view=all';
           } catch (err) {
             UI.toast(err.message || 'Failed to delete product.', 'error');
@@ -2618,10 +2642,10 @@
       try {
         if (editing) {
           await products.update(editing.id, payload);
-          UI.toast(`Updated "${payload.name}".`);
+          UI.flashToast(`Updated "${payload.name}".`);
         } else {
           await products.create(payload);
-          UI.toast(`Added "${payload.name}" to your shop.`);
+          UI.flashToast(`Added "${payload.name}" to your shop.`);
         }
         window.location.href = './products.html?view=all';
       } catch (err) {
@@ -5132,6 +5156,7 @@
       }
       if (!skipShellSync) syncShell();
       else syncSidebarBadges();
+      UI.consumeFlashToast();
       UI.refreshIcons();
     }
 
