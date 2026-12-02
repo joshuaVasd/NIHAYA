@@ -1,4 +1,7 @@
 <!doctype html>
+<!-- [FILE: customer/shop.html] Customer Shop catalog page with live search, category chips, sort dropdown, Filter modal, product cards, and pagination. -->
+<!-- QUICK CTRL+F: [FIND: NAVBAR] [FIND: SEARCH AND SORT] [FIND: CATEGORY CHIPS] [FIND: PRODUCT GRID] [FIND: PAGINATION] [FIND: FOOTER] -->
+<!-- Connected to: customer/js/app.js initShopPage(), applyShopFilters(), and /api/public/products. -->
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -13,7 +16,8 @@
     <link rel="stylesheet" href="css/styles.css" />
   </head>
   <body data-page="shop">
-    <!-- Header -->
+
+    <!-- [FIND: NAVBAR] What it shows: Top store navigation bar (Home, Shop, Services, About, Contact, and Cart counter badge). Connected to: customer/js/app.js initNavigation() and updateCartCount(). -->
     <header class="header">
       <a href="index.html" class="header__logo">
         <img src="assets/images/nihaya-logo.png" alt="NIHAYA" />
@@ -31,11 +35,10 @@
       </nav>
     </header>
 
-    <!-- Body -->
     <main class="page-body">
       <div class="card">
         <div class="card__inner">
-          <!-- Title -->
+
           <div class="title-row">
             <h1 class="title-row__heading">Shop</h1>
             <span class="title-row__subtitle">Loading products…</span>
@@ -43,7 +46,7 @@
 
           <div class="divider"></div>
 
-          <!-- Toolbar -->
+          <!-- [FIND: SEARCH AND SORT] What it shows: Live search input, Filter modal button, and Sort dropdown. Connected to: customer/js/app.js initSearch(), initFilterModal(), initSort(). -->
           <div class="toolbar">
             <input
               type="text"
@@ -60,14 +63,14 @@
             </select>
           </div>
 
-          <!-- Categories (synced dynamically from shared backend API) -->
+          <!-- [FIND: CATEGORY CHIPS] What it shows: Clickable category filter pills populated from /api/public/categories. Connected to: customer/js/app.js initCategoryChips(). -->
           <div class="categories" id="shop-categories">
             <button class="chip chip--active" data-category="all" type="button">
               All
             </button>
           </div>
 
-          <!-- Products Grid (loaded dynamically from shared backend API) -->
+          <!-- [FIND: PRODUCT GRID] What it shows: Dynamic grid of visible product cards with price, rating, color options, and Add to Cart. Connected to: customer/js/app.js renderProductGrid(). -->
           <div class="products">
             <div class="product-row">
               <div class="product-card product-card--skeleton"></div>
@@ -77,12 +80,13 @@
             </div>
           </div>
 
-          <!-- Pagination -->
+          <!-- [FIND: PAGINATION] What it shows: Page numbers for browsing multiple pages of products. Connected to: customer/js/app.js renderPagination(). -->
           <div class="pagination"></div>
         </div>
       </div>
     </main>
-    <!-- Site Footer -->
+
+    <!-- [FIND: FOOTER] What it shows: Bottom site footer with quick links, category shortcuts, and store contact details. Connected to: customer/css/styles.css. -->
     <footer class="site-footer">
       <div class="footer-trust">
         <div class="footer-trust__item">
@@ -185,6 +189,7 @@
         </div>
     </footer>
 
+    <!-- [FIND: CUSTOMER SCRIPT] What it does: Loads storefront JavaScript connecting this page to backend/server.js /api/public/*. Connected to: customer/js/app.js. -->
     <script src="js/app.js"></script>
   </body>
 </html>

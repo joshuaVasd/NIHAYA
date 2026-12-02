@@ -1,12 +1,6 @@
-/* =========================================================
-   NIHAYA Shared Backend - Hardened SQLite Database Layer
-   =========================================================
-   - Uses Node.js built-in `node:sqlite` with parameterized
-     prepared statements ONLY (prevents SQL injection).
-   - Uses native Argon2id password hashing (OWASP parameters).
-   - Validates uploaded file binary magic bytes before saving.
-   - Provides atomic SQLite transaction helper for orders & stock.
-   ========================================================= */
+// [FILE: backend/db.js] SQLite database setup, tables, password security, file uploads, and data formatters.
+// QUICK CTRL+F: [FIND: ENV CONFIG] [FIND: PASSWORD HASH] [FIND: PRODUCT VISIBILITY] [FIND: FILE UPLOAD] [FIND: DATABASE TABLES] [FIND: SERIALIZERS]
+// Connected to: backend/server.js (imports database and helpers), backend/data/nihaya.db (SQLite file).
 
 'use strict';
 
@@ -24,7 +18,6 @@ fs.mkdirSync(DATA_DIR, { recursive: true });
 fs.mkdirSync(UPLOADS_DIR, { recursive: true });
 fs.mkdirSync(PRIVATE_UPLOADS_DIR, { recursive: true });
 
-/** Explicit safe HTTP error whose message may be returned to clients. */
 class HttpError extends Error {
   constructor(status, message, extra = null) {
     super(message);
@@ -35,7 +28,7 @@ class HttpError extends Error {
   }
 }
 
-/** Loads simple KEY=VALUE pairs from backend/.env into process.env if not already set. */
+// [FIND: ENV CONFIG] What it does: Loads secret keys and settings from backend/.env into process.env. Connected to: backend/.env, backend/server.js, backend/mailer.js.
 function loadEnvFile() {
   const envPath = path.join(__dirname, '.env');
   if (!fs.existsSync(envPath)) return;
@@ -55,7 +48,6 @@ function loadEnvFile() {
 
 loadEnvFile();
 
-// OWASP-recommended Argon2id parameters: 64 MiB memory, 3 passes, 1 parallelism, 32-byte key
 const ARGON2_PARAMS = Object.freeze({
   memory: 65536,
   passes: 3,
@@ -65,7 +57,7 @@ const ARGON2_PARAMS = Object.freeze({
 
 const HAS_NATIVE_ARGON2 = typeof crypto.argon2Sync === 'function';
 
-/** Hashes a password with a random 16-byte salt using Argon2id (or scrypt fallback on Node < 24.7). */
+// [FIND: PASSWORD HASH] What it does: Scrambles a plain-text password using Argon2id (or scrypt fallback) before saving to database. Connected to: admin login, password reset, and My Account password change in backend/server.js.
 function hashPassword(password) {
   const salt = crypto.randomBytes(16);
   if (HAS_NATIVE_ARGON2) {
@@ -84,11 +76,10 @@ function hashPassword(password) {
   return `${saltHex}:${derived.toString('hex')}`;
 }
 
-/** Verifies a password in constant time against Argon2id (and legacy scrypt hashes for upgrade). */
+// [FIND: PASSWORD VERIFY] What it does: Safely checks if a typed password matches the hashed password stored in the admins table. Connected to: /api/auth/login and /api/account/password in backend/server.js.
 function verifyPassword(password, storedHash) {
   if (!storedHash || typeof storedHash !== 'string') return { valid: false, needsRehash: false };
 
-  // Current Argon2id format: argon2id$m=65536,t=3,p=1$<saltHex>$<hashHex>
   if (storedHash.startsWith('argon2id$')) {
     if (!HAS_NATIVE_ARGON2) return { valid: false, needsRehash: false };
     const parts = storedHash.split('$');
@@ -116,7 +107,6 @@ function verifyPassword(password, storedHash) {
     return { valid, needsRehash: false };
   }
 
-  // Legacy scrypt format (`saltHex:hashHex`) — verified once and transparently upgraded to Argon2id when available
   if (storedHash.includes(':')) {
     const [salt, keyHex] = storedHash.split(':');
     const derived = crypto.scryptSync(String(password), salt, 64);
@@ -129,7 +119,7 @@ function verifyPassword(password, storedHash) {
   return { valid: false, needsRehash: false };
 }
 
-/** Constant-time string equality check for tokens and CSRF values. */
+// [FIND: TIMING SAFE COMPARE] What it does: Compares two secret strings in constant time to stop timing attacks. Connected to: verifyPassword and CSRF token checks.
 function safeEqual(a, b) {
   if (typeof a !== 'string' || typeof b !== 'string') return false;
   const bufA = Buffer.from(a, 'utf8');
@@ -138,12 +128,12 @@ function safeEqual(a, b) {
   return crypto.timingSafeEqual(bufA, bufB);
 }
 
-/** Computes SHA-256 hex digest of a session ID before storing in SQLite. */
+// [FIND: TOKEN HASH] What it does: Hashes session tokens and password reset tokens with SHA-256 before storing in SQLite. Connected to: admin_sessions and password_resets tables in backend/server.js.
 function hashToken(token) {
   return crypto.createHash('sha256').update(String(token)).digest('hex');
 }
 
-/** Creates a safe URL-friendly slug. */
+// [FIND: SLUGIFY] What it does: Converts names like "Smart Watches" into clean URL slugs like "smart-watches". Connected to: categories and products routes in backend/server.js.
 function slugify(value) {
   return (
     String(value || '')
@@ -154,7 +144,7 @@ function slugify(value) {
   );
 }
 
-/** Normalizes product visibility status and showOnWebsite flag consistently. */
+// [FIND: PRODUCT VISIBILITY] What it does: Keeps product visibility status, Show on Website toggle, and stock level in sync (forces Out of Stock when stock is 0). Connected to: admin/js/app.js product forms and backend/server.js product routes.
 function normalizeVisibility(visibilityStatus, showOnWebsite, stock) {
   const numericStock = Math.max(0, Math.floor(Number(stock) || 0));
   const rawStatus = String(visibilityStatus || '').trim();
@@ -184,11 +174,10 @@ function normalizeVisibility(visibilityStatus, showOnWebsite, stock) {
   return { visibilityStatus: 'Published', showOnWebsite: 1 };
 }
 
-/** Detects real file type from binary magic bytes (prevents spoofed MIME types / script uploads). */
+// [FIND: FILE MAGIC BYTES] What it does: Checks the real file signature bytes to allow only genuine PNG, JPEG, WebP, GIF, or PDF uploads. Connected to: persistUploadedFile and proof-of-payment/product uploads.
 function detectFileTypeByMagicBytes(buffer) {
   if (!Buffer.isBuffer(buffer) || buffer.length < 12) return null;
 
-  // PNG: 89 50 4E 47 0D 0A 1A 0A
   if (
     buffer[0] === 0x89 &&
     buffer[1] === 0x50 &&
@@ -202,12 +191,10 @@ function detectFileTypeByMagicBytes(buffer) {
     return { ext: 'png', mime: 'image/png' };
   }
 
-  // JPEG: FF D8 FF
   if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
     return { ext: 'jpg', mime: 'image/jpeg' };
   }
 
-  // WebP: RIFF....WEBP
   if (
     buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
     buffer.subarray(8, 12).toString('ascii') === 'WEBP'
@@ -215,13 +202,11 @@ function detectFileTypeByMagicBytes(buffer) {
     return { ext: 'webp', mime: 'image/webp' };
   }
 
-  // GIF: GIF87a or GIF89a
   const gifSig = buffer.subarray(0, 6).toString('ascii');
   if (gifSig === 'GIF87a' || gifSig === 'GIF89a') {
     return { ext: 'gif', mime: 'image/gif' };
   }
 
-  // PDF: %PDF-
   if (buffer.subarray(0, 5).toString('ascii') === '%PDF-') {
     return { ext: 'pdf', mime: 'application/pdf' };
   }
@@ -229,18 +214,12 @@ function detectFileTypeByMagicBytes(buffer) {
   return null;
 }
 
-/**
- * Validates and persists a base64 data-URL upload into backend/uploads/ (public)
- * or backend/private_uploads/ (private, e.g. payment receipts with customer PII).
- * Verifies file size (<= 5 MB), declared MIME type, AND actual binary magic bytes.
- * Never accepts SVG, HTML, JS, or executable payloads.
- */
+// [FIND: FILE UPLOAD] What it does: Validates a base64 upload (size + real file type) and saves it into backend/uploads or backend/private_uploads. Connected to: products, categories, payment QR, and order proof uploads in backend/server.js.
 function persistUploadedFile(value, prefix = 'img', { allowPdf = false, isPrivate = false } = {}) {
   if (!value || typeof value !== 'string') return '';
   const trimmed = value.trim();
   if (!trimmed) return '';
 
-  // For public assets, allow keeping an already-stored safe `/uploads/<safe-filename>` path
   if (!isPrivate && /^\/uploads\/[a-z0-9_-]+\.(png|jpg|webp|gif|pdf)$/i.test(trimmed)) {
     return trimmed;
   }
@@ -279,7 +258,7 @@ function persistUploadedFile(value, prefix = 'img', { allowPdf = false, isPrivat
   return `/uploads/${fileName}`;
 }
 
-/** Persists a gallery array (max 6 images) with strict magic-byte verification. */
+// [FIND: PRODUCT GALLERY UPLOAD] What it does: Saves up to 5 extra product gallery photos to disk and returns their URLs. Connected to: Add/Edit Product in admin/js/app.js and backend/server.js.
 function persistGallery(gallery) {
   if (!Array.isArray(gallery)) return [];
   if (gallery.length > 6) {
@@ -293,12 +272,13 @@ function persistGallery(gallery) {
   return saved;
 }
 
+// [FIND: DATABASE CONNECTION] What it does: Opens the SQLite database file (backend/data/nihaya.db) and turns on foreign keys and WAL mode. Connected to: backend/data/nihaya.db.
 const db = new DatabaseSync(DB_PATH);
 db.exec('PRAGMA foreign_keys = ON;');
 db.exec('PRAGMA journal_mode = WAL;');
 db.exec('PRAGMA busy_timeout = 5000;');
 
-/** Executes a function atomically inside a SQLite `BEGIN IMMEDIATE` transaction. */
+// [FIND: DATABASE TRANSACTION] What it does: Runs multiple SQL queries together so either all succeed or all roll back safely. Connected to: order creation and order cancellation stock restore in backend/server.js.
 function runInTransaction(fn) {
   db.exec('BEGIN IMMEDIATE');
   try {
@@ -309,13 +289,13 @@ function runInTransaction(fn) {
     try {
       db.exec('ROLLBACK');
     } catch {
-      // ignore rollback error if already rolled back
+
     }
     throw err;
   }
 }
 
-/** Safely adds a column to an existing table if it does not exist yet. */
+// [FIND: DATABASE MIGRATION] What it does: Adds a missing column to an existing SQLite table without deleting existing data. Connected to: initSchema.
 function ensureColumn(tableName, columnName, columnDef) {
   const cols = db.prepare(`PRAGMA table_info(${tableName})`).all();
   if (!cols.some((c) => c.name === columnName)) {
@@ -323,7 +303,7 @@ function ensureColumn(tableName, columnName, columnDef) {
   }
 }
 
-/** Creates and migrates all shared SQLite tables. */
+// [FIND: DATABASE TABLES] What it does: Creates all SQLite tables (admins, admin_sessions, password_resets, categories, products, customers, orders, promotions, banners, payment_settings, inquiries, store_visits) and default seed data. Connected to: backend/server.js startup.
 function initSchema() {
   db.exec(`
     CREATE TABLE IF NOT EXISTS admins (
@@ -493,7 +473,6 @@ function initSchema() {
     );
   `);
 
-  // Non-destructive column migrations for existing databases
   ensureColumn('admins', 'failed_login_attempts', 'INTEGER NOT NULL DEFAULT 0');
   ensureColumn('admins', 'locked_until', 'TEXT');
   ensureColumn('sessions', 'csrf_token', "TEXT NOT NULL DEFAULT ''");
@@ -524,7 +503,6 @@ function initSchema() {
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_site_visits_unique_day ON site_visits(visitor_hash, visit_date);');
   db.exec('CREATE INDEX IF NOT EXISTS idx_site_visits_date ON site_visits(visit_date);');
 
-  // Seed default empty categories only if table is completely empty
   const catCount = db.prepare('SELECT COUNT(*) AS count FROM categories').get().count;
   if (catCount === 0) {
     const now = new Date().toISOString();
@@ -539,7 +517,6 @@ function initSchema() {
     }
   }
 
-  // Ensure singleton banner row exists
   const bannerRow = db.prepare('SELECT id FROM banner WHERE id = 1').get();
   if (!bannerRow) {
     db.prepare(
@@ -548,7 +525,6 @@ function initSchema() {
     ).run(new Date().toISOString());
   }
 
-  // Ensure singleton QRPh payment settings row exists
   const paymentRow = db.prepare('SELECT id FROM payment_settings WHERE id = 1').get();
   if (!paymentRow) {
     db.prepare(
@@ -557,7 +533,6 @@ function initSchema() {
     ).run(new Date().toISOString());
   }
 
-  // Bootstrap admin account from backend/.env if no admin exists yet
   const adminCount = db.prepare('SELECT COUNT(*) AS count FROM admins').get().count;
   if (adminCount === 0) {
     const username = process.env.ADMIN_USERNAME;
@@ -588,7 +563,7 @@ function initSchema() {
       );
     }
   } else if (process.env.ADMIN_PASSWORD) {
-    // Upgrade legacy scrypt hash to Argon2id if it matches the configured env password
+
     const admins = db.prepare('SELECT id, password_hash FROM admins').all();
     for (const adm of admins) {
       if (adm.password_hash && !adm.password_hash.startsWith('argon2id$')) {
@@ -608,7 +583,7 @@ function initSchema() {
 
 initSchema();
 
-/** Maps a SQLite `admins` row to a safe API user object (never exposes password_hash or lock internals). */
+// [FIND: SERIALIZER ADMIN] What it does: Formats an admin database row into safe JSON (hides password_hash). Connected to: /api/auth/login, /api/auth/me, /api/account/profile.
 function serializeAdmin(row) {
   if (!row) return null;
   return {
@@ -625,6 +600,7 @@ function serializeAdmin(row) {
   };
 }
 
+// [FIND: SERIALIZER CATEGORY] What it does: Formats a category database row into clean JSON for admin and customer pages. Connected to: /api/categories and /api/public/categories.
 function serializeCategory(row) {
   if (!row) return null;
   return {
@@ -639,6 +615,7 @@ function serializeCategory(row) {
   };
 }
 
+// [FIND: SERIALIZER PRODUCT ADMIN] What it does: Formats a product row with parsed specs, colors, and gallery JSON for Admin pages. Connected to: /api/products in backend/server.js and admin/js/app.js.
 function serializeProduct(row) {
   if (!row) return null;
   let gallery = [];
@@ -694,7 +671,7 @@ function serializeProduct(row) {
   };
 }
 
-/** Public-safe product projection (excludes internal admin-only fields). */
+// [FIND: SERIALIZER PRODUCT PUBLIC] What it does: Formats a product row with safe public fields for the customer storefront. Connected to: /api/public/products and customer/js/app.js.
 function serializePublicProduct(row) {
   const full = serializeProduct(row);
   if (!full) return null;
@@ -721,7 +698,7 @@ function serializePublicProduct(row) {
   };
 }
 
-/** Full admin order representation (never returned to public endpoints). */
+// [FIND: SERIALIZER ORDER ADMIN] What it does: Formats an order row (items, totals, delivery/pickup info, proof URL) for the Admin Orders page. Connected to: /api/orders and admin/js/app.js.
 function serializeOrder(row) {
   if (!row) return null;
   let items = [];
@@ -782,7 +759,7 @@ function serializeOrder(row) {
   };
 }
 
-/** Public-safe order status projection (never exposes private PII like phone/address/email). */
+// [FIND: SERIALIZER ORDER TRACKING] What it does: Formats limited order tracking details for the customer Order Confirmation page (protects buyer privacy). Connected to: /api/public/orders/:id and customer/order-confirmation.html.
 function serializePublicOrderStatus(row, includeTrackingToken = false) {
   if (!row) return null;
   let items = [];
@@ -820,6 +797,7 @@ function serializePublicOrderStatus(row, includeTrackingToken = false) {
   return result;
 }
 
+// [FIND: SERIALIZER CUSTOMER] What it does: Formats a customer database row with order counts and total spent. Connected to: /api/customers and admin/customers.html.
 function serializeCustomer(row) {
   if (!row) return null;
   return {
@@ -836,6 +814,7 @@ function serializeCustomer(row) {
   };
 }
 
+// [FIND: SERIALIZER PROMOTION] What it does: Formats a marketing promo code row (code, discount, status, date range). Connected to: /api/marketing/promotions and checkout promo validation.
 function serializePromotion(row) {
   if (!row) return null;
   return {
@@ -850,6 +829,7 @@ function serializePromotion(row) {
   };
 }
 
+// [FIND: SERIALIZER BANNER] What it does: Formats the homepage hero banner settings row. Connected to: /api/marketing/banner and /api/public/banner.
 function serializeBanner(row) {
   if (!row) return null;
   return {
@@ -864,6 +844,7 @@ function serializeBanner(row) {
   };
 }
 
+// [FIND: SERIALIZER PAYMENT SETTINGS] What it does: Formats QRPh merchant info, shipping fee, and Store Pickup settings. Connected to: /api/settings/payment and /api/public/payment-settings.
 function serializePaymentSettings(row) {
   if (!row) return null;
   const rawFee = Number(row.shipping_fee);
@@ -887,6 +868,7 @@ function serializePaymentSettings(row) {
   };
 }
 
+// [FIND: SERIALIZER INQUIRY] What it does: Formats a customer Contact Us message row for Admin Customers > Inquiries. Connected to: /api/inquiries and admin/customers.html.
 function serializeInquiry(row) {
   if (!row) return null;
   return {
@@ -901,6 +883,7 @@ function serializeInquiry(row) {
   };
 }
 
+// [FIND: DB EXPORTS] What it does: Exports the database handle, security helpers, upload helpers, and serializers to backend/server.js.
 module.exports = {
   db,
   DB_PATH,
@@ -928,3 +911,4 @@ module.exports = {
   serializePaymentSettings,
   serializeInquiry,
 };
+

@@ -1,12 +1,6 @@
-/* =========================================================
-   NIHAYA Backend - Zero-Dependency Transactional Mailer
-   =========================================================
-   Supports three delivery modes via backend/.env:
-   1. Resend HTTPS API (set RESEND_API_KEY + MAIL_FROM)
-   2. Direct SMTP with TLS/STARTTLS (set SMTP_HOST, SMTP_PORT,
-      SMTP_USER, SMTP_PASS, MAIL_FROM)
-   3. Console fallback in development when neither is configured
-   ========================================================= */
+// [FILE: backend/mailer.js] Email sending service (SMTP / Resend) and all HTML email templates for NIHAYA.
+// QUICK CTRL+F: [FIND: EMAIL CONFIG] [FIND: SEND EMAIL] [FIND: PASSWORD RESET EMAIL] [FIND: ORDER CONFIRMATION EMAIL] [FIND: PAYMENT VERIFIED EMAIL] [FIND: ORDER STATUS EMAIL] [FIND: INQUIRY REPLY EMAIL]
+// Connected to: backend/server.js (calls these functions on auth, checkout, order updates, and inquiry replies), backend/.env (SMTP settings).
 
 'use strict';
 
@@ -23,8 +17,9 @@ const INLINE_IMAGE_MIMES = {
   '.webp': 'image/webp',
   '.gif': 'image/gif',
 };
-const MAX_INLINE_IMAGE_BYTES = 3 * 1024 * 1024; // 3 MB per inline email image
+const MAX_INLINE_IMAGE_BYTES = 3 * 1024 * 1024;
 
+// [FIND: EMAIL HTML ESCAPE] What it does: Escapes special HTML characters in customer/product text so emails render safely without broken markup. Connected to: all email templates in backend/mailer.js.
 function escapeHtml(value) {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -34,10 +29,12 @@ function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
+// [FIND: EMAIL FORMAT PESO] What it does: Formats numbers into Philippine Peso format (e.g. PHP 1,299.00) inside emails. Connected to: order email templates.
 function formatPeso(amount) {
   return '₱' + (Number(amount) || 0).toLocaleString('en-PH', { maximumFractionDigits: 0 });
 }
 
+// [FIND: EMAIL CONFIG] What it does: Reads SMTP host/user/password or Resend API key from environment variables. Connected to: backend/.env and sendMail.
 function getMailConfig() {
   const from = (process.env.MAIL_FROM || 'NIHAYA Store <no-reply@nihaya.local>').trim();
   const resendApiKey = (process.env.RESEND_API_KEY || '').trim();
@@ -57,6 +54,7 @@ function getMailConfig() {
   return { mode: 'console', from };
 }
 
+// [FIND: EXTRACT EMAIL] What it does: Extracts the plain email address from a "Name <email>" string. Connected to: SMTP MAIL FROM / RCPT TO commands.
 function extractEmailAddress(headerValue) {
   const str = String(headerValue || '').trim();
   const angleMatch = str.match(/<([^<>\s]+@[^<>\s]+)>/);
@@ -65,11 +63,12 @@ function extractEmailAddress(headerValue) {
   return (bareMatch ? bareMatch[0] : str).trim();
 }
 
+// [FIND: SANITIZE EMAIL HEADER] What it does: Removes newline characters from email headers to prevent header injection. Connected to: buildMimeMessage.
 function sanitizeHeaderValue(value) {
   return String(value || '').replace(/[\r\n]+/g, ' ').trim();
 }
 
-/** Ensures From/To header follows RFC 5322 format (`Display Name <user@domain>` or `user@domain`). */
+// [FIND: FORMAT EMAIL ADDRESS] What it does: Formats the From/To email header cleanly for MIME messages. Connected to: buildMimeMessage.
 function formatAddressHeader(headerValue) {
   const clean = sanitizeHeaderValue(headerValue);
   const email = extractEmailAddress(clean);
@@ -79,7 +78,7 @@ function formatAddressHeader(headerValue) {
   return displayName ? `${displayName} <${email}>` : email;
 }
 
-/** Returns a safe, non-sensitive description of the active mail transport for server startup logs. */
+// [FIND: EMAIL STATUS SUMMARY] What it does: Reports whether SMTP or Resend email is configured (shown in /api/health and startup logs). Connected to: backend/server.js.
 function getMailStatusSummary() {
   const cfg = getMailConfig();
   if (cfg.mode === 'resend') return `Resend API (${extractEmailAddress(cfg.from)})`;
@@ -87,7 +86,7 @@ function getMailStatusSummary() {
   return 'Console preview (no SMTP/Resend configured)';
 }
 
-/** Sends email via Resend's REST API using Node's built-in fetch. */
+// [FIND: RESEND EMAIL API] What it does: Sends an email through the Resend HTTPS API when RESEND_API_KEY is configured. Connected to: sendMail.
 async function sendViaResend(cfg, { to, subject, text, html, attachments = [], replyTo = '', inReplyTo = '', references = '' }) {
   const payload = {
     from: cfg.from,
@@ -130,15 +129,12 @@ async function sendViaResend(cfg, { to, subject, text, html, attachments = [], r
   return { delivered: true, mode: 'resend' };
 }
 
+// [FIND: BASE64 WRAP] What it does: Wraps base64 email content at 76 characters per line to follow RFC email standards. Connected to: buildMimeMessage.
 function wrapBase64(b64) {
   return String(b64 || '').replace(/.{1,76}/g, '$&\r\n').trim();
 }
 
-/**
- * Builds an RFC 5322 / RFC 2387 MIME message safe for SMTP DATA transmission.
- * Uses `multipart/related` wrapping `multipart/alternative` + inline CID images
- * whenever product image attachments are present so Gmail/Outlook render them reliably.
- */
+// [FIND: BUILD MIME EMAIL] What it does: Builds the raw multi-part email (plain text + HTML + inline product images) for SMTP. Connected to: sendViaSmtp.
 function buildMimeMessage({ from, to, subject, text, html, attachments = [], replyTo = '', inReplyTo = '', references = '' }) {
   const token = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
   const altBoundary = `nihaya_alt_${token}`;
@@ -209,11 +205,10 @@ function buildMimeMessage({ from, to, subject, text, html, attachments = [], rep
     ].join('\r\n');
   }
 
-  // Dot-stuff lines beginning with '.' per RFC 5321
   return `${headers}\r\n\r\n${body}`.replace(/\r\n\./g, '\r\n..');
 }
 
-/** Minimal RFC 5321 SMTP client supporting implicit TLS (465) and STARTTLS (587). */
+// [FIND: SMTP CLIENT] What it does: Connects directly to an SMTP server (Gmail, Mailtrap, etc.) using TLS/STARTTLS and sends the email. Connected to: sendMail and backend/.env SMTP settings.
 function sendViaSmtp(cfg, { to, subject, text, html, attachments = [], replyTo = '', inReplyTo = '', references = '' }) {
   return new Promise((resolve, reject) => {
     const timeoutMs = 15000;
@@ -231,7 +226,7 @@ function sendViaSmtp(cfg, { to, subject, text, html, attachments = [], replyTo =
       try {
         socket.destroy();
       } catch {
-        // ignore close errors
+
       }
       if (err) reject(err);
       else resolve(result);
@@ -250,7 +245,7 @@ function sendViaSmtp(cfg, { to, subject, text, html, attachments = [], replyTo =
           if (idx === -1) break;
           const line = buffer.slice(0, idx);
           buffer = buffer.slice(idx + 2);
-          // Multi-line SMTP responses have a hyphen after the 3-digit code (e.g. "250-...")
+
           if (/^\d{3}-/.test(line)) continue;
           const waiter = lineWaiter;
           lineWaiter = null;
@@ -261,7 +256,7 @@ function sendViaSmtp(cfg, { to, subject, text, html, attachments = [], replyTo =
 
     const readResponse = () =>
       new Promise((res) => {
-        // Check if a complete non-continuation line is already buffered
+
         while (true) {
           const idx = buffer.indexOf('\r\n');
           if (idx === -1) break;
@@ -337,7 +332,7 @@ function sendViaSmtp(cfg, { to, subject, text, html, attachments = [], replyTo =
       try {
         await sendCommand('QUIT', '221');
       } catch {
-        // ignore QUIT errors after message acceptance
+
       }
 
       finish(null, { delivered: true, mode: 'smtp' });
@@ -345,7 +340,7 @@ function sendViaSmtp(cfg, { to, subject, text, html, attachments = [], replyTo =
   });
 }
 
-/** Sends a transactional email via Resend, SMTP, or development console fallback. */
+// [FIND: SEND EMAIL] What it does: Main entry point that sends an email via Resend or SMTP, or logs a fallback notice if email is not set up. Connected to: all template senders below.
 async function sendMail({ to, subject, text, html, attachments = [], replyTo = '', inReplyTo = '', references = '' }) {
   const cfg = getMailConfig();
   if (cfg.mode === 'resend') {
@@ -369,10 +364,7 @@ async function sendMail({ to, subject, text, html, attachments = [], replyTo = '
   return { delivered: false, mode: 'console' };
 }
 
-/**
- * Loads local `/uploads/...` product images from disk as inline CID attachments
- * so product photos render reliably inside Gmail, Outlook, and Apple Mail.
- */
+// [FIND: EMAIL PRODUCT IMAGES] What it does: Reads local uploaded product photos from backend/uploads and attaches them inline (CID) so item thumbnails appear in order emails. Connected to: sendOrderConfirmationEmail and sendAdminNewOrderEmail.
 function prepareOrderItemImages(items = []) {
   const attachments = [];
   const srcByImagePath = new Map();
@@ -382,7 +374,6 @@ function prepareOrderItemImages(items = []) {
     const rawImg = String(item?.image || '').trim();
     if (!rawImg || srcByImagePath.has(rawImg)) continue;
 
-    // Local uploaded product images under `/uploads/<safe-file>` -> attach inline via CID
     const localUploadMatch = rawImg.match(/^(?:https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?)?\/?uploads\/([^/?#]+)$/i);
     if (localUploadMatch) {
       const safeFile = path.basename(localUploadMatch[1]);
@@ -408,12 +399,11 @@ function prepareOrderItemImages(items = []) {
         });
         srcByImagePath.set(rawImg, `cid:${cid}`);
       } catch {
-        // Ignore missing/unreadable image file and fall back to initial badge
+
       }
       continue;
     }
 
-    // External HTTPS image URLs can be referenced directly
     if (/^https:\/\//i.test(rawImg)) {
       srcByImagePath.set(rawImg, rawImg);
     }
@@ -422,7 +412,7 @@ function prepareOrderItemImages(items = []) {
   return { attachments, srcByImagePath };
 }
 
-/** Builds email-safe HTML rows displaying each purchased product's photo, name, quantity, and subtotal. */
+// [FIND: EMAIL ORDER ITEMS TABLE] What it does: Builds the HTML table rows of ordered items (thumbnail, name, color, qty, price) for order emails. Connected to: sendOrderConfirmationEmail and sendAdminNewOrderEmail.
 function renderOrderItemsHtmlRows(items = [], srcByImagePath = new Map()) {
   return (items || [])
     .map((item) => {
@@ -457,6 +447,7 @@ function renderOrderItemsHtmlRows(items = [], srcByImagePath = new Map()) {
     .join('');
 }
 
+// [FIND: EMAIL LAYOUT] What it does: Wraps email content in the branded NIHAYA header and footer layout. Connected to: all email templates in backend/mailer.js.
 function wrapEmailLayout(title, bodyHtml) {
   return `<!doctype html>
 <html>
@@ -478,6 +469,7 @@ function wrapEmailLayout(title, bodyHtml) {
 </html>`;
 }
 
+// [FIND: PASSWORD RESET EMAIL] What it does: Sends an admin their one-time password reset link (expires in 15 minutes). Connected to: POST /api/auth/forgot-password in backend/server.js and admin/forgot-password.html.
 async function sendPasswordResetEmail({ to, fullName, resetUrl, expiresMinutes = 15 }) {
   const subject = 'Reset your NIHAYA Admin password';
   const greeting = fullName ? `Hi ${fullName},` : 'Hi,';
@@ -507,6 +499,7 @@ async function sendPasswordResetEmail({ to, fullName, resetUrl, expiresMinutes =
   return sendMail({ to, subject, text, html });
 }
 
+// [FIND: USERNAME REMINDER EMAIL] What it does: Sends an admin their login username when they forget it. Connected to: POST /api/auth/forgot-username in backend/server.js and admin/forgot-username.html.
 async function sendUsernameReminderEmail({ to, fullName, username, loginUrl }) {
   const subject = 'Your NIHAYA Admin username';
   const greeting = fullName ? `Hi ${fullName},` : 'Hi,';
@@ -535,10 +528,12 @@ async function sendUsernameReminderEmail({ to, fullName, username, loginUrl }) {
   return sendMail({ to, subject, text, html });
 }
 
+// [FIND: EMAIL CHECK PICKUP] What it does: Checks if an order is Store Pickup or Home Delivery so emails show the right wording. Connected to: order email templates.
 function isPickupOrder(order) {
   return String(order?.deliveryMethod || '').toLowerCase().includes('pickup');
 }
 
+// [FIND: ORDER CONFIRMATION EMAIL] What it does: Sends the customer an order receipt with item list, total, delivery/pickup details, and live tracking link. Connected to: POST /api/public/orders in backend/server.js.
 async function sendOrderConfirmationEmail({ order, trackingUrl, statusApiUrl }) {
   const orderTrackUrl = trackingUrl || statusApiUrl || '';
   const pickup = isPickupOrder(order);
@@ -635,6 +630,7 @@ async function sendOrderConfirmationEmail({ order, trackingUrl, statusApiUrl }) 
   return sendMail({ to: order.email, subject, text, html, attachments });
 }
 
+// [FIND: ADMIN NEW ORDER EMAIL] What it does: Alerts the store admin by email whenever a customer places a new order. Connected to: POST /api/public/orders in backend/server.js.
 async function sendAdminNewOrderEmail({ to, order, adminOrdersUrl }) {
   const pickup = isPickupOrder(order);
   const deliveryLabel = order.deliveryMethod || 'Delivery (LBC)';
@@ -722,6 +718,7 @@ async function sendAdminNewOrderEmail({ to, order, adminOrdersUrl }) {
   return sendMail({ to, subject, text, html, attachments });
 }
 
+// [FIND: PAYMENT VERIFIED EMAIL] What it does: Emails the customer when the admin marks their QRPh payment as Paid/Verified. Connected to: PATCH /api/orders/:id/payment-status in backend/server.js.
 async function sendPaymentVerifiedEmail({ order, trackingUrl = '' }) {
   const pickup = isPickupOrder(order);
   const subject = `Payment verified for Order #${order.id} — NIHAYA`;
@@ -766,6 +763,7 @@ async function sendPaymentVerifiedEmail({ order, trackingUrl = '' }) {
   return sendMail({ to: order.email, subject, text, html, attachments });
 }
 
+// [FIND: ORDER STATUS EMAIL] What it does: Emails the customer whenever the admin updates order status (Processing, Ready to Pickup, Shipped, Delivered, Completed, or Cancelled). Connected to: PATCH /api/orders/:id/status in backend/server.js.
 async function sendOrderStatusUpdateEmail({ order, trackingUrl = '' }) {
   const pickup = isPickupOrder(order);
   const statusMessages = {
@@ -835,6 +833,7 @@ async function sendOrderStatusUpdateEmail({ order, trackingUrl = '' }) {
   return sendMail({ to: order.email, subject, text, html, attachments });
 }
 
+// [FIND: INQUIRY REPLY EMAIL] What it does: Emails the admin reply back to a customer who submitted the Contact Us form. Connected to: POST /api/inquiries/:id/reply in backend/server.js and admin/customers.html.
 async function sendInquiryReplyEmail({ inquiry, subject, replyMessage, adminName = '', replyTo = '' }) {
   const cfg = getMailConfig();
   const safeSubject = sanitizeHeaderValue(subject) || `Re: Your inquiry to NIHAYA (#${inquiry.id})`;
@@ -889,6 +888,7 @@ async function sendInquiryReplyEmail({ inquiry, subject, replyMessage, adminName
   });
 }
 
+// [FIND: MAILER EXPORTS] What it does: Exports all email sender functions to backend/server.js.
 module.exports = {
   getMailConfig,
   getMailStatusSummary,
@@ -901,3 +901,4 @@ module.exports = {
   sendOrderStatusUpdateEmail,
   sendInquiryReplyEmail,
 };
+

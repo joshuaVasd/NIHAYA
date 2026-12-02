@@ -1,4 +1,6 @@
 <!doctype html>
+<!-- [FILE: admin/index.html] Entry redirect page for /admin/: sends signed-in admins to dashboard.html or guests to login.html. -->
+<!-- Connected to: admin/js/app.js boot(), admin/login.html, admin/dashboard.html. -->
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -11,7 +13,9 @@
     </noscript>
   </head>
   <body class="auth-page" data-auth-page="entry">
-    <!-- Application entry point: verifies admin session and defaults to login.html when unauthenticated -->
+
+    <!-- [FIND: ADMIN REDIRECT SCRIPT] What it does: Runs session check and redirects automatically to dashboard.html or login.html. Connected to: admin/js/app.js. -->
     <script src="./js/app.js"></script>
   </body>
 </html>
+

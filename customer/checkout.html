@@ -1,4 +1,7 @@
 <!doctype html>
+<!-- [FILE: customer/checkout.html] Customer 3-Step Checkout page: Step 1 Contact + Delivery/Pickup, Step 2 QRPh Payment Select, Step 3 Scan QRPh + Upload Proof + Place Order. -->
+<!-- QUICK CTRL+F: [FIND: NAVBAR] [FIND: CHECKOUT STEP 1] [FIND: DELIVERY OR PICKUP] [FIND: PAYMENT METHOD STEP 2] [FIND: ORDER SUMMARY AND PROMO] [FIND: QR PAYMENT STEP 3] [FIND: PROOF OF PAYMENT UPLOAD] [FIND: FOOTER] -->
+<!-- Connected to: customer/js/app.js initCheckoutFlow(), applyCheckoutPromoCode(), submitPaymentAndOrder(), and POST /api/public/orders. -->
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -13,7 +16,8 @@
     <link rel="stylesheet" href="css/styles.css" />
   </head>
   <body data-page="checkout">
-    <!-- Header -->
+
+    <!-- [FIND: NAVBAR] What it shows: Top store navigation bar (Home, Shop, Services, About, Contact, and Cart counter badge). Connected to: customer/js/app.js initNavigation() and updateCartCount(). -->
     <header class="header">
       <a href="index.html" class="header__logo">
         <img src="assets/images/nihaya-logo.png" alt="NIHAYA" />
@@ -33,12 +37,11 @@
       </nav>
     </header>
 
-    <!-- Body -->
     <main class="page-body">
-      <!--GUEST CONTACT EMAIL-->
+
       <div class="card card--small" id="checkout-step-1">
         <div class="card__inner">
-          <!-- Title Row with Progress -->
+
           <div class="title-row--checkout">
             <h1 class="title-row__heading">Checkout</h1>
             <div class="progress">
@@ -58,7 +61,6 @@
 
           <div class="divider"></div>
 
-          <!-- Contact Email Intro -->
           <div style="display: flex; flex-direction: column; gap: 8px">
             <h2
               style="
@@ -74,7 +76,6 @@
             </p>
           </div>
 
-          <!-- Email Field -->
           <div class="form-group form-group--full" id="contact-email-group">
             <label class="form-label" for="contact-email-input"
               >Email address *</label
@@ -93,7 +94,6 @@
             >
           </div>
 
-          <!-- Actions -->
           <button
             class="btn btn--primary btn--full"
             id="btn-step-1-continue"
@@ -107,10 +107,9 @@
         </div>
       </div>
 
-      <!--DELIVERY & PAYMENT-->
       <div class="card card--medium" id="checkout-step-2" style="display: none">
         <div class="card__inner">
-          <!-- Title Row with Progress -->
+
           <div class="title-row--checkout">
             <h1 class="title-row__heading">Checkout</h1>
             <div class="progress">
@@ -127,11 +126,11 @@
 
           <div class="divider"></div>
 
-          <!-- Checkout Content -->
           <div class="checkout-content">
-            <!-- Form Details -->
+
+            <!-- [FIND: CHECKOUT STEP 1] What it shows: Customer contact info (name, email, phone) and shipping/pickup form. Connected to: customer/js/app.js validateCheckoutForm(). -->
             <div class="checkout-form">
-              <!-- Customer Email Badge / Change -->
+
               <div
                 style="
                   background: var(--color-surface);
@@ -170,7 +169,7 @@
                 </button>
               </div>
 
-              <!-- Fulfillment Method (Delivery vs Store Pickup) -->
+              <!-- [FIND: DELIVERY OR PICKUP] What it shows: Radio cards letting the buyer choose Home Delivery or Free Store Pickup (showing pickup address/hours). Connected to: customer/js/app.js initDeliveryOptions(). -->
               <div class="checkout-section" id="fulfillment-method-section">
                 <h2 class="checkout-section__title">Fulfillment method</h2>
                 <div
@@ -238,7 +237,6 @@
                 </div>
               </div>
 
-              <!-- Delivery Details -->
               <div class="checkout-section">
                 <h2 class="checkout-section__title" id="checkout-details-heading">
                   Delivery details
@@ -318,7 +316,7 @@
                 </div>
               </div>
 
-              <!-- Payment Method -->
+              <!-- [FIND: PAYMENT METHOD STEP 2] What it shows: Payment method selection (QRPh) required before entering Step 3. Connected to: customer/js/app.js initPaymentOptions(). -->
               <div class="checkout-section" id="payment-method-section">
                 <h2 class="checkout-section__title">Payment method *</h2>
                 <div
@@ -361,64 +359,20 @@
               </div>
             </div>
 
-            <!-- Order Summary -->
+            <!-- [FIND: ORDER SUMMARY AND PROMO] What it shows: Live ordered items, Promo Code input box, subtotal, promo discount, shipping fee, and grand total. Connected to: customer/js/app.js renderCheckoutSummary(). -->
             <div class="order-summary">
               <h2 class="order-summary__title">Order Summary</h2>
-
-              <div class="order-summary__item">
-                <div class="order-summary__thumb"></div>
-                <span class="order-summary__item-name">Smartphone X × 1</span>
-                <span class="order-summary__item-price">₱12,990</span>
-              </div>
-              <div class="order-summary__item">
-                <div class="order-summary__thumb"></div>
-                <span class="order-summary__item-name"
-                  >Galaxy A Series × 1</span
-                >
-                <span class="order-summary__item-price">₱9,490</span>
-              </div>
-
-              <div class="divider"></div>
-
-              <div class="order-summary__row">
-                <span class="order-summary__label">Subtotal</span>
-                <span class="order-summary__value">₱22,480</span>
-              </div>
-              <div class="order-summary__row">
-                <span class="order-summary__label">Shipping Fee (LBC)</span>
-                <span class="order-summary__value">₱250</span>
-              </div>
-
-              <div class="divider"></div>
-
-              <div class="order-summary__row order-summary__total">
-                <span class="order-summary__label">Total</span>
-                <span class="order-summary__value">₱22,730</span>
-              </div>
-
-              <button
-                class="btn btn--primary btn--full"
-                data-action="place-order"
-                type="button"
-              >
-                Place Order
-              </button>
-              <button
-                class="btn btn--secondary btn--full"
-                id="btn-back-to-step-1"
-                type="button"
-              >
-                Back
-              </button>
+              <p style="font-size: 14px; color: var(--color-text-muted)">
+                Loading order summary…
+              </p>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- STEP 3: COMPLETE PAYMENT & PROOF UPLOAD -->
       <div class="card card--medium" id="checkout-step-3" style="display: none">
         <div class="card__inner">
-          <!-- Title Row with Progress -->
+
           <div class="title-row--checkout">
             <h1 class="title-row__heading" id="payment-step-heading">
               Pay with QR Ph
@@ -435,7 +389,7 @@
 
           <div class="divider"></div>
 
-          <!-- Amount Banner -->
+          <!-- [FIND: QR PAYMENT STEP 3] What it shows: Exact amount to pay, 15-minute payment timer, QRPh code image, and Save QR button. Connected to: customer/js/app.js renderPaymentStep() and savePaymentQRCode(). -->
           <div class="payment-amount-banner">
             <div>
               <span class="payment-amount-banner__label">Total Payment</span>
@@ -448,7 +402,7 @@
               <strong
                 class="payment-amount-banner__value"
                 id="payment-step-total"
-                >₱22,730</strong
+                >₱0</strong
               >
               <button
                 type="button"
@@ -460,9 +414,8 @@
             </div>
           </div>
 
-          <!-- 2-Column Payment + Upload Layout -->
           <div class="payment-step-grid">
-            <!-- Left: QR Ph / InstaPay Code -->
+
             <div class="payment-qr-col">
               <div class="payment-qr-col__merchant">
                 <strong
@@ -525,7 +478,6 @@
               </p>
             </div>
 
-            <!-- Right: How to Pay + Proof of Payment Upload -->
             <div class="payment-proof-col">
               <div class="payment-how">
                 <h2 class="payment-how__title">How to pay</h2>
@@ -541,7 +493,7 @@
                     <span class="payment-how__num">2.</span>
                     <span
                       >Transfer the exact amount of
-                      <strong id="payment-how-total">₱22,730</strong> to NIHAYA
+                      <strong id="payment-how-total">₱0</strong> to NIHAYA
                       Cellphone &amp; Accessories.</span
                     >
                   </li>
@@ -557,6 +509,7 @@
 
               <div class="divider"></div>
 
+              <!-- [FIND: PROOF OF PAYMENT UPLOAD] What it shows: Drag-and-drop receipt upload (PNG, JPG, WebP, or PDF), preview, and Place Order button. Connected to: customer/js/app.js initProofOfPayment() and submitPaymentAndOrder(). -->
               <div class="checkout-section" id="proof-of-payment-section">
                 <div class="proof-upload__header">
                   <h2 class="checkout-section__title">
@@ -659,7 +612,6 @@
       </div>
     </main>
 
-    <!-- Enlarged QR Code Lightbox Modal -->
     <div
       class="qr-modal-overlay"
       id="qr-lightbox-modal"
@@ -709,7 +661,7 @@
 
         <div class="qr-modal__total-row">
           <span>Total Payment</span>
-          <strong id="qr-modal-total">₱22,730</strong>
+          <strong id="qr-modal-total">₱0</strong>
         </div>
 
         <button
@@ -734,7 +686,8 @@
         </button>
       </div>
     </div>
-    <!-- Site Footer -->
+
+    <!-- [FIND: FOOTER] What it shows: Bottom site footer with quick links, category shortcuts, and store contact details. Connected to: customer/css/styles.css. -->
     <footer class="site-footer">
       <div class="footer-trust">
         <div class="footer-trust__item">
@@ -842,6 +795,8 @@
       </div>
     </footer>
 
+    <!-- [FIND: CUSTOMER SCRIPT] What it does: Loads storefront JavaScript connecting this page to backend/server.js /api/public/*. Connected to: customer/js/app.js. -->
     <script src="js/app.js"></script>
   </body>
 </html>
+

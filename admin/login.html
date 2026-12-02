@@ -1,4 +1,7 @@
 <!doctype html>
+<!-- [FILE: admin/login.html] Admin Sign-In page (username/email + password + Remember Me). -->
+<!-- QUICK CTRL+F: [FIND: LOGIN FORM] [FIND: AUTH LINKS] [FIND: ADMIN SCRIPT] -->
+<!-- Connected to: admin/js/app.js initAuthPage("login") and POST /api/auth/login in backend/server.js. -->
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -21,6 +24,8 @@
     </header>
 
     <main class="auth-main">
+
+      <!-- [FIND: LOGIN FORM] What it shows: Username/email input, password input with show/hide toggle, Remember Me checkbox, and Sign In button. Connected to: POST /api/auth/login. -->
       <form class="auth-card" id="login-form" novalidate>
         <h1>Log in</h1>
         <p class="auth-lead">Welcome back. Log in to manage your NIHAYA shop.</p>
@@ -59,6 +64,7 @@
 
         <button type="submit" class="btn-solid btn-full">Log in</button>
 
+        <!-- [FIND: AUTH LINKS] What it shows: Links to Forgot Password and Forgot Username recovery pages. Connected to: admin/forgot-password.html, admin/forgot-username.html. -->
         <div class="auth-links">
           <a href="./forgot-username.html">Forgot username?</a>
           <a href="./forgot-password.html">Forgot password?</a>
@@ -66,7 +72,8 @@
       </form>
     </main>
 
-    <!-- Single backend-ready application script -->
+    <!-- [FIND: ADMIN SCRIPT] What it does: Handles login validation and form submit. Connected to: admin/js/app.js. -->
     <script src="./js/app.js"></script>
   </body>
 </html>
+
