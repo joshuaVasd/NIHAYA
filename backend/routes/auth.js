@@ -31,6 +31,7 @@ const {
   SESSION_TTL_HOURS,
   MAX_FAILED_LOGINS,
   LOCKOUT_MINUTES,
+  EMAIL_RE,
   checkRateLimit,
   getClientIp,
   getPublicBaseUrl,
@@ -46,6 +47,47 @@ const {
   cleanEmail,
 } = require('../helpers');
 const { sendPasswordResetEmail, sendUsernameReminderEmail } = require('../mailer');
+
+// [SEARCH: ADMIN-RECOVERY-LOOKUP] Finds the matching admin account and deliverable email
+// address for password reset and username reminder requests.
+function findAdminForRecovery(email) {
+  const normalized = String(email || '').trim().toLowerCase();
+  if (!normalized) return null;
+
+  const isDeliverableEmail = (addr) =>
+    Boolean(addr && EMAIL_RE.test(addr) && !addr.toLowerCase().endsWith('.local'));
+
+  const envCandidates = [
+    String(process.env.ADMIN_EMAIL || '').trim().toLowerCase(),
+    String(process.env.ADMIN_NOTIFY_EMAIL || '').trim().toLowerCase(),
+  ].filter(isDeliverableEmail);
+
+  let adminRow = db
+    .prepare('SELECT id, full_name, username, email FROM admins WHERE LOWER(email) = LOWER(?)')
+    .get(normalized);
+
+  if (!adminRow && envCandidates.includes(normalized)) {
+    const primaryAdmin =
+      db.prepare("SELECT id, full_name, username, email FROM admins WHERE id = 'ADM-1'").get() ||
+      db.prepare('SELECT id, full_name, username, email FROM admins ORDER BY created_at ASC LIMIT 1').get();
+    if (primaryAdmin && String(primaryAdmin.email || '').toLowerCase().endsWith('.local')) {
+      adminRow = primaryAdmin;
+    }
+  }
+
+  if (!adminRow) return null;
+
+  const storedEmail = String(adminRow.email || '').trim().toLowerCase();
+  let recipientEmail = storedEmail;
+  if (!isDeliverableEmail(recipientEmail)) {
+    recipientEmail =
+      (isDeliverableEmail(normalized) ? normalized : '') ||
+      envCandidates[0] ||
+      String(process.env.SMTP_USER || '').trim().toLowerCase();
+  }
+
+  return { adminRow, recipientEmail };
+}
 
 async function handleAuthRoutes(req, res, method, pathname) {
   // --------------------------------------------------------------------------
@@ -207,14 +249,16 @@ async function handleAuthRoutes(req, res, method, pathname) {
 
     const body = await readJsonBody(req);
     const email = cleanEmail(body.email, { required: true });
-    const adminRow = db.prepare('SELECT id, full_name, email FROM admins WHERE LOWER(email) = LOWER(?)').get(email);
+    const recovery = findAdminForRecovery(email);
 
-    if (adminRow) {
+    if (recovery && recovery.recipientEmail) {
+      const { adminRow, recipientEmail } = recovery;
       const nowMs = Date.now();
       const nowIso = new Date(nowMs).toISOString();
       const expiresMinutes = 15;
       const expiresAt = new Date(nowMs + expiresMinutes * 60 * 1000).toISOString();
       const rawToken = crypto.randomBytes(32).toString('hex');
+      const tokenHash = hashToken(rawToken);
 
       db.prepare('DELETE FROM password_reset_tokens WHERE expires_at <= ? OR (admin_id = ? AND used_at IS NULL)').run(
         nowIso,
@@ -222,12 +266,30 @@ async function handleAuthRoutes(req, res, method, pathname) {
       );
       db.prepare(
         'INSERT INTO password_reset_tokens (token_hash, admin_id, expires_at, used_at, created_at) VALUES (?, ?, ?, NULL, ?)'
-      ).run(hashToken(rawToken), adminRow.id, expiresAt, nowIso);
+      ).run(tokenHash, adminRow.id, expiresAt, nowIso);
 
       const resetUrl = `${getPublicBaseUrl(req)}/admin/reset-password.html?token=${encodeURIComponent(rawToken)}`;
-      sendPasswordResetEmail({ to: adminRow.email, fullName: adminRow.full_name, resetUrl, expiresMinutes }).catch(
-        (err) => console.error('[NIHAYA Mail] Password reset email failed:', err?.message || err)
-      );
+      try {
+        const mailResult = await sendPasswordResetEmail({
+          to: recipientEmail,
+          fullName: adminRow.full_name,
+          resetUrl,
+          expiresMinutes,
+        });
+        console.log(
+          `[NIHAYA Mail] Password reset email ${mailResult?.delivered ? 'delivered' : 'logged'} via ${mailResult?.mode || 'unknown'} to ${recipientEmail}`
+        );
+      } catch (err) {
+        db.prepare('DELETE FROM password_reset_tokens WHERE token_hash = ?').run(tokenHash);
+        console.error(
+          `[NIHAYA Mail] Password reset email failed for ${recipientEmail}:`,
+          err?.message || err
+        );
+        sendJson(req, res, 502, {
+          message: 'Unable to send the password reset email right now. Please check your mail server settings and try again.',
+        });
+        return true;
+      }
     }
 
     sendJson(req, res, 200, {
