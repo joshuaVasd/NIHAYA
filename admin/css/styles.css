@@ -1992,7 +1992,6 @@ body.auth-page {
   border-radius: 50%;
   color: var(--white);
   background: rgba(255, 255, 255, 0.12);
-  display: inline-flex;
   align-items: center;
   justify-content: center;
   transition: background-color 0.15s ease;
