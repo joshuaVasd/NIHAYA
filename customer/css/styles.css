@@ -3791,6 +3791,28 @@ body[data-page="home"] .site-footer {
   margin-top: 2px;
 }
 
+.cart-item--unavailable {
+  opacity: 0.68;
+}
+
+.cart-item__unavailable-badge {
+  display: inline-block;
+  align-self: flex-start;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  background: #fde8e8;
+  color: var(--color-danger);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.checkbox--disabled,
+.quantity-control--disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
 /* ---------- Quick Color Picker Modal (Card Add to Cart) ---------- */
 .quick-color-modal {
   position: fixed;

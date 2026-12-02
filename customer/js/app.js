@@ -969,6 +969,121 @@ function initAddToCartButtons() {
 
 // Cart Page Functions
 
+// Sync cached localStorage cart items against live backend product prices, stock, and availability
+async function syncCartWithLiveProducts({ notifyOnChange = true } = {}) {
+  if (!Array.isArray(AppState.cart.items) || AppState.cart.items.length === 0) {
+    return false;
+  }
+
+  let liveList = [];
+  try {
+    liveList = await ProductService.list();
+  } catch {
+    return false;
+  }
+
+  const byId = new Map(liveList.map((p) => [String(p.id), p]));
+  const usedQtyByProduct = new Map();
+  let changed = false;
+
+  AppState.cart.items.forEach((item) => {
+    const pid = String(item.id);
+    const live = byId.get(pid);
+
+    if (!live || !live.inStock) {
+      const reason = !live ? "No longer available" : "Out of stock";
+      if (!item.unavailable || item.unavailableReason !== reason || item.selected || item.stock !== 0) {
+        changed = true;
+      }
+      item.unavailable = true;
+      item.unavailableReason = reason;
+      item.stock = 0;
+      item.selected = false;
+      return;
+    }
+
+    const liveColors = Array.isArray(live.colors) ? live.colors : [];
+    if (liveColors.length > 0 && item.color) {
+      const matched = liveColors.find(
+        (c) => c.toLowerCase() === String(item.color).trim().toLowerCase(),
+      );
+      if (!matched) {
+        if (!item.unavailable || item.selected) changed = true;
+        item.unavailable = true;
+        item.unavailableReason = `Color "${item.color}" is no longer available`;
+        item.stock = 0;
+        item.selected = false;
+        return;
+      }
+      item.color = matched;
+    }
+
+    if (
+      Number(item.price) !== Number(live.price) ||
+      item.name !== live.name ||
+      item.brand !== live.brand ||
+      Number(item.stock) !== Number(live.stock) ||
+      item.unavailable
+    ) {
+      changed = true;
+    }
+
+    item.price = live.price;
+    item.name = live.name;
+    item.brand = live.brand;
+    if (live.image) item.image = live.image;
+    item.stock = live.stock;
+    item.unavailable = false;
+    item.unavailableReason = "";
+
+    const maxTotal = Math.max(1, Math.min(99, Number(live.stock) || 1));
+    const alreadyUsed = usedQtyByProduct.get(pid) || 0;
+    const remaining = Math.max(0, maxTotal - alreadyUsed);
+    const currentQty = Math.max(1, Number(item.quantity) || 1);
+
+    if (remaining <= 0) {
+      item.unavailable = true;
+      item.unavailableReason = "Exceeds available stock";
+      item.selected = false;
+      changed = true;
+      return;
+    }
+
+    if (currentQty > remaining) {
+      item.quantity = remaining;
+      changed = true;
+    }
+    usedQtyByProduct.set(pid, alreadyUsed + item.quantity);
+  });
+
+  if (changed) {
+    AppState.cart.selectedIds = new Set(
+      AppState.cart.items
+        .filter((i) => i.selected && !i.unavailable)
+        .map((i) => getCartItemKey(i.id, i.color)),
+    );
+    saveCart(AppState.cart.items);
+    if (document.querySelector(".cart-items")) {
+      renderCartPage();
+    }
+    if (document.querySelector("#checkout-step-2 .order-summary")) {
+      renderCheckoutSummary();
+      const step3 = document.getElementById("checkout-step-3");
+      if (step3 && step3.style.display !== "none") {
+        renderPaymentStep({ startTimer: false });
+      }
+    }
+    if (notifyOnChange) {
+      showToast(
+        "Cart updated",
+        "Prices or availability were refreshed to match current store inventory.",
+      );
+    }
+  }
+
+  return changed;
+}
+
 // Render dynamic cart items from AppState.cart.items
 function renderCartPage() {
   const container = document.querySelector(".cart-items");
@@ -985,7 +1100,9 @@ function renderCartPage() {
     return;
   }
 
-  const allSelected = items.length > 0 && items.every((i) => i.selected);
+  const selectableItems = items.filter((i) => !i.unavailable);
+  const allSelected =
+    selectableItems.length > 0 && selectableItems.every((i) => i.selected);
 
   let html = `
     <div class="select-all">
@@ -997,12 +1114,13 @@ function renderCartPage() {
 
   items.forEach((item) => {
     const cartKey = getCartItemKey(item.id, item.color);
+    const isUnavailable = Boolean(item.unavailable);
     const thumbHtml = item.image
       ? `<img src="${escapeHtml(resolveMediaUrl(item.image))}" alt="${escapeHtml(item.name)}" />`
       : `<span style="font-size:12px;color:var(--color-text-muted);">Image</span>`;
     html += `
-      <div class="cart-item" data-item-id="${escapeHtml(item.id)}" data-cart-key="${escapeHtml(cartKey)}" data-price="${item.price}">
-        <div class="checkbox ${item.selected ? "checkbox--checked" : ""}" role="checkbox" aria-checked="${item.selected}" tabindex="0"></div>
+      <div class="cart-item ${isUnavailable ? "cart-item--unavailable" : ""}" data-item-id="${escapeHtml(item.id)}" data-cart-key="${escapeHtml(cartKey)}" data-price="${item.price}">
+        <div class="checkbox ${!isUnavailable && item.selected ? "checkbox--checked" : ""} ${isUnavailable ? "checkbox--disabled" : ""}" role="checkbox" aria-checked="${!isUnavailable && item.selected}" aria-disabled="${isUnavailable}" tabindex="${isUnavailable ? "-1" : "0"}"></div>
         <div class="cart-item__image">
           ${thumbHtml}
         </div>
@@ -1013,7 +1131,8 @@ function renderCartPage() {
           </div>
           <span class="cart-item__brand">${escapeHtml(item.brand || "NIHAYA")}</span>
           ${item.color ? `<span class="cart-item__color">Color: ${escapeHtml(item.color)}</span>` : ""}
-          <div class="quantity-control">
+          ${isUnavailable ? `<span class="cart-item__unavailable-badge">${escapeHtml(item.unavailableReason || "Unavailable")}</span>` : ""}
+          <div class="quantity-control ${isUnavailable ? "quantity-control--disabled" : ""}">
             <span class="quantity-control__btn" role="button" aria-label="Decrease quantity">−</span>
             <span class="quantity-control__value">${item.quantity || 1}</span>
             <span class="quantity-control__btn" role="button" aria-label="Increase quantity">+</span>
@@ -1043,6 +1162,7 @@ function renderCartPage() {
 function initCheckboxes() {
   document.querySelectorAll(".checkbox").forEach((checkbox) => {
     const toggle = () => {
+      if (checkbox.classList.contains("checkbox--disabled")) return;
       checkbox.classList.toggle("checkbox--checked");
       const isChecked = checkbox.classList.contains("checkbox--checked");
       checkbox.setAttribute("aria-checked", String(isChecked));
@@ -1050,9 +1170,10 @@ function initCheckboxes() {
       // If this is "select all"
       if (checkbox.closest(".select-all")) {
         AppState.cart.items.forEach((item) => {
-          item.selected = isChecked;
+          item.selected = item.unavailable ? false : isChecked;
         });
         document.querySelectorAll(".cart-item .checkbox").forEach((cb) => {
+          if (cb.classList.contains("checkbox--disabled")) return;
           cb.classList.toggle("checkbox--checked", isChecked);
           cb.setAttribute("aria-checked", String(isChecked));
         });
@@ -1062,7 +1183,7 @@ function initCheckboxes() {
         const item = AppState.cart.items.find(
           (i) => getCartItemKey(i.id, i.color) === cartKey,
         );
-        if (item) {
+        if (item && !item.unavailable) {
           item.selected = isChecked;
         }
       }
@@ -3114,6 +3235,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     case "cart":
       renderCartPage();
+      syncCartWithLiveProducts();
       loadPaymentSettings();
       break;
 
@@ -3137,6 +3259,7 @@ document.addEventListener("DOMContentLoaded", () => {
       initPaymentOptions();
       initProofOfPayment();
       initPaymentStep();
+      syncCartWithLiveProducts();
       loadPaymentSettings();
       initFormValidation();
       break;
