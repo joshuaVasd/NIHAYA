@@ -2236,6 +2236,14 @@ ol {
   gap: 24px;
 }
 
+.recommended__grid > .product-row {
+  display: contents;
+}
+
+.recommended__grid > .store-state-box {
+  grid-column: 1 / -1;
+}
+
 /* ---------- Services ---------- */
 .services-panel {
   background: var(--color-surface);
