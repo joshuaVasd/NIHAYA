@@ -1569,12 +1569,19 @@
       size: 'figma-customer',
       bodyHTML: `
         <form id="cat-form" class="figma-cust-modal" novalidate>
-          <h2 class="figma-cust-name">${existing ? 'Manage Category' : 'New Category'}</h2>
-          <p class="figma-cust-email">${
-            existing
-              ? 'Edit the category details or remove it from your shop.'
-              : 'Add a category to organise your products.'
-          }</p>
+          <div class="figma-modal-head">
+            <div>
+              <h2 class="figma-cust-name">${existing ? 'Manage Category' : 'New Category'}</h2>
+              <p class="figma-cust-email">${
+                existing
+                  ? 'Edit the category details or remove it from your shop.'
+                  : 'Add a category to organise your products.'
+              }</p>
+            </div>
+            <button type="button" class="modal-close" data-modal-close aria-label="Close category modal">
+              <i data-lucide="x"></i>
+            </button>
+          </div>
 
           <div class="figma-order-status-field">
             <label class="figma-order-status-label">CATEGORY PICTURE</label>
@@ -3239,8 +3246,15 @@
         size: 'figma-customer',
         bodyHTML: `
           <div class="figma-cust-modal">
-            <h2 class="figma-cust-name">${UI.esc(c.name)}</h2>
-            <p class="figma-cust-email">${UI.esc(c.email)}</p>
+            <div class="figma-modal-head">
+              <div>
+                <h2 class="figma-cust-name">${UI.esc(c.name)}</h2>
+                <p class="figma-cust-email">${UI.esc(c.email)}</p>
+              </div>
+              <button type="button" class="modal-close" data-modal-close aria-label="Close customer details">
+                <i data-lucide="x"></i>
+              </button>
+            </div>
 
             <div class="figma-cust-details">
               <div class="figma-cust-row">
