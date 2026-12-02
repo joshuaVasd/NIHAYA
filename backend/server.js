@@ -108,6 +108,7 @@ const ALLOWED_ORDER_STATUSES = new Set([
   'Processing',
   'Shipped',
   'Ready to Pickup',
+  'Completed',
   'Delivered',
   'Cancelled',
 ]);

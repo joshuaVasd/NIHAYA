@@ -851,7 +851,8 @@
       Pending: 'pill-amber',
       Processing: 'pill-blue',
       Shipped: 'pill-purple',
-      'Ready to Pickup': 'pill-green',
+      'Ready to Pickup': 'pill-purple',
+      Completed: 'pill-green',
       Delivered: 'pill-green',
       Cancelled: 'pill-red',
       // Payment statuses
@@ -3519,7 +3520,7 @@
             <div class="card-head" style="margin-bottom:0">
               <span class="chip">Recent orders</span>
               <div class="filter-pills">
-                ${['All', 'Pending', 'Processing', 'Shipped', 'Ready to Pickup', 'Delivered', 'Cancelled']
+                ${['All', 'Pending', 'Processing', 'Shipped', 'Ready to Pickup', 'Completed', 'Delivered', 'Cancelled']
                   .map((tab) => `<button type="button" class="filter-pill ${uiState.filter === tab ? 'active' : ''}" data-of="${tab}">${tab}</button>`)
                   .join('')}
               </div>
@@ -3737,7 +3738,7 @@
       const subtotal = o.subtotal !== undefined ? Number(o.subtotal) : Math.max(0, Number(o.total || 0) - shippingFee);
       const isPickupOrder = String(o.deliveryMethod || '').toLowerCase().includes('pickup');
       const warrantyStatus = isPickupOrder
-        ? o.status === 'Ready to Pickup' || o.status === 'Delivered'
+        ? o.status === 'Completed' || o.status === 'Delivered'
           ? 'Active'
           : 'Starts on pickup'
         : o.status === 'Delivered'
@@ -3768,9 +3769,10 @@
         ? {
             Pending: { next: 'Processing', label: 'Mark as Processing' },
             Processing: { next: 'Ready to Pickup', label: 'Mark as Ready to Pickup' },
-            'Ready to Pickup': { next: 'Ready to Pickup', label: 'Save Status' },
+            'Ready to Pickup': { next: 'Completed', label: 'Mark as Completed' },
+            Completed: { next: 'Completed', label: 'Save Status' },
             Shipped: { next: 'Ready to Pickup', label: 'Mark as Ready to Pickup' },
-            Delivered: { next: 'Ready to Pickup', label: 'Mark as Ready to Pickup' },
+            Delivered: { next: 'Completed', label: 'Mark as Completed' },
             Cancelled: { next: 'Cancelled', label: 'Save Status' },
           }
         : {
@@ -3787,7 +3789,7 @@
           : { next: 'Shipped', label: 'Mark as Shipped' });
 
       const statusOptions = isPickupOrder
-        ? ['Pending', 'Processing', 'Ready to Pickup', 'Cancelled']
+        ? ['Pending', 'Processing', 'Ready to Pickup', 'Completed', 'Cancelled']
         : ['Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled'];
       if (o.status && !statusOptions.includes(o.status)) {
         statusOptions.unshift(o.status);
