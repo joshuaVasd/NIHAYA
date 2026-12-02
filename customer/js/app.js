@@ -28,8 +28,6 @@ const API = {
     },
     featured: () => `${API_BASE_URL}/public/products/featured`,
     detail: (id) => `${API_BASE_URL}/public/products/${encodeURIComponent(id)}`,
-    search: (query) =>
-      `${API_BASE_URL}/public/products?q=${encodeURIComponent(query)}`,
   },
   checkout: {
     create: () => `${API_BASE_URL}/public/orders`,
