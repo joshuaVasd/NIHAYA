@@ -741,10 +741,12 @@ function serveStaticFile(req, res, baseDir, relPath, { isUpload = false, isPriva
 function queryPublicProducts(searchParams) {
   const rows = db
     .prepare(
-      `SELECT * FROM products
-       WHERE show_on_website = 1
-         AND visibility_status IN ('Published', 'Out of Stock')
-       ORDER BY datetime(created_at) DESC`
+      `SELECT p.* FROM products p
+       LEFT JOIN categories c ON LOWER(c.name) = LOWER(p.category)
+       WHERE p.show_on_website = 1
+         AND p.visibility_status IN ('Published', 'Out of Stock')
+         AND (c.id IS NULL OR c.visibility != 'Hidden from shop')
+       ORDER BY datetime(p.created_at) DESC`
     )
     .all();
 
@@ -1273,10 +1275,12 @@ async function handleApiRequest(req, res, parsedUrl) {
       const id = decodeURIComponent(publicProdMatch[1]).slice(0, 64);
       const row = db
         .prepare(
-          `SELECT * FROM products
-           WHERE id = ?
-             AND show_on_website = 1
-             AND visibility_status IN ('Published', 'Out of Stock')`
+          `SELECT p.* FROM products p
+           LEFT JOIN categories c ON LOWER(c.name) = LOWER(p.category)
+           WHERE p.id = ?
+             AND p.show_on_website = 1
+             AND p.visibility_status IN ('Published', 'Out of Stock')
+             AND (c.id IS NULL OR c.visibility != 'Hidden from shop')`
         )
         .get(id);
 
