@@ -2022,7 +2022,6 @@
         { key: 'battery', label: 'Battery', placeholder: 'e.g. 5,000 mAh' },
         { key: 'camera', label: 'Camera', placeholder: 'e.g. 50 MP Triple + 32 MP Selfie' },
         { key: 'color', label: 'Color', placeholder: 'e.g. Awesome Navy' },
-        { key: 'warranty', label: 'Warranty', placeholder: 'e.g. 1 year official warranty' },
       ],
       laptop: [
         { key: 'brand', label: 'Brand', placeholder: 'e.g. Lenovo' },
@@ -2034,7 +2033,6 @@
         { key: 'graphics', label: 'Graphics', placeholder: 'e.g. Intel UHD / RTX 4050' },
         { key: 'os', label: 'Operating System', placeholder: 'e.g. Windows 11 Home' },
         { key: 'battery', label: 'Battery', placeholder: 'e.g. 47 Wh (up to 8 hrs)' },
-        { key: 'warranty', label: 'Warranty', placeholder: 'e.g. 1 year service warranty' },
       ],
       airbuds: [
         { key: 'brand', label: 'Brand', placeholder: 'e.g. Apple / Soundcore' },
@@ -2046,7 +2044,6 @@
         { key: 'chargingPort', label: 'Charging Port', placeholder: 'e.g. USB-C / Wireless' },
         { key: 'waterResistance', label: 'Water Resistance', placeholder: 'e.g. IPX4 splash resistant' },
         { key: 'color', label: 'Color', placeholder: 'e.g. White' },
-        { key: 'warranty', label: 'Warranty', placeholder: 'e.g. 1 month store warranty' },
       ],
       charger: [
         { key: 'brand', label: 'Brand', placeholder: 'e.g. Anker / UGREEN' },
@@ -2057,7 +2054,6 @@
         { key: 'cableIncluded', label: 'Cable Included', placeholder: 'e.g. 1.5m USB-C to USB-C (100W)' },
         { key: 'compatibility', label: 'Compatibility', placeholder: 'e.g. Phones, Tablets, USB-C Laptops' },
         { key: 'color', label: 'Color', placeholder: 'e.g. Space Gray' },
-        { key: 'warranty', label: 'Warranty', placeholder: 'e.g. 3 months replacement' },
       ],
       powerbank: [
         { key: 'brand', label: 'Brand', placeholder: 'e.g. Romoss / Anker' },
@@ -2068,7 +2064,6 @@
         { key: 'inputPort', label: 'Input Port', placeholder: 'e.g. USB-C 18W Fast Recharge' },
         { key: 'weight', label: 'Weight', placeholder: 'e.g. 350 g' },
         { key: 'color', label: 'Color', placeholder: 'e.g. Matte Black' },
-        { key: 'warranty', label: 'Warranty', placeholder: 'e.g. 3 months warranty' },
       ],
       default: [
         { key: 'brand', label: 'Brand', placeholder: 'e.g. Brand name' },
@@ -2078,7 +2073,6 @@
         { key: 'dimensions', label: 'Dimensions', placeholder: 'e.g. 120 x 65 x 15 mm' },
         { key: 'weight', label: 'Weight', placeholder: 'e.g. 150 g' },
         { key: 'color', label: 'Color', placeholder: 'e.g. Black' },
-        { key: 'warranty', label: 'Warranty', placeholder: 'e.g. 1 month store warranty' },
       ],
     };
 
@@ -2269,7 +2263,7 @@
       const template = resolveSpecTemplate(categoryName);
       const renderedKeys = new Set(template.map((f) => f.key));
       const extraExistingFields = Object.entries(sp)
-        .filter(([k, v]) => !renderedKeys.has(k) && String(v || '').trim() !== '')
+        .filter(([k, v]) => k !== 'warranty' && !renderedKeys.has(k) && String(v || '').trim() !== '')
         .map(([k]) => ({ key: k, label: formatFallbackSpecLabel(k), placeholder: '' }));
 
       const fields = template.concat(extraExistingFields);
