@@ -302,12 +302,20 @@ function initNavigation() {
   }
 }
 
-// Update cart count badge in navbar
-function updateCartCount(count) {
+// Update cart count badge in navbar using total item quantity across all cart lines
+function getTotalCartQuantity() {
+  return (AppState.cart.items || []).reduce(
+    (sum, item) => sum + Math.max(1, Number(item?.quantity) || 1),
+    0,
+  );
+}
+
+function updateCartCount() {
+  const totalQty = getTotalCartQuantity();
   const cartLinks = document.querySelectorAll(".nav__cart-count");
   cartLinks.forEach((link) => {
-    if (count > 0) {
-      link.innerHTML = `Cart <span class="nav__cart-badge">${count}</span>`;
+    if (totalQty > 0) {
+      link.innerHTML = `Cart <span class="nav__cart-badge">${totalQty}</span>`;
       const badge = link.querySelector(".nav__cart-badge");
       if (badge) {
         badge.classList.add("badge-bump");
@@ -1239,6 +1247,7 @@ function initQuantityControls() {
           );
           if (item) item.quantity = value;
           saveCart(AppState.cart.items);
+          updateCartCount();
           updateOrderSummary();
         }
       };
@@ -1273,6 +1282,7 @@ function initQuantityControls() {
         valueEl.textContent = value;
         if (item) item.quantity = value;
         saveCart(AppState.cart.items);
+        updateCartCount();
         updateOrderSummary();
       };
     }
