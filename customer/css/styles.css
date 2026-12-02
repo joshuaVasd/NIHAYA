@@ -550,6 +550,8 @@ ol {
   padding: 12px 16px;
   width: 100%;
   margin-top: auto;
+  position: relative;
+  z-index: 2;
 }
 
 .btn--added {
@@ -3787,5 +3789,95 @@ body[data-page="home"] .site-footer {
   font-weight: 500;
   color: var(--color-primary);
   margin-top: 2px;
+}
+
+/* ---------- Quick Color Picker Modal (Card Add to Cart) ---------- */
+.quick-color-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  background: rgba(18, 48, 31, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.quick-color-modal__box {
+  width: 100%;
+  max-width: 420px;
+  background: var(--color-white);
+  border-radius: var(--radius-2xl);
+  padding: 22px;
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.quick-color-modal__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.quick-color-modal__prod {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.quick-color-modal__img {
+  width: 56px;
+  height: 56px;
+  border-radius: 10px;
+  object-fit: contain;
+  background: var(--color-surface);
+  padding: 4px;
+  flex-shrink: 0;
+}
+
+.quick-color-modal__title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--color-text-dark);
+}
+
+.quick-color-modal__price {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-primary);
+  margin-top: 2px;
+}
+
+.quick-color-modal__close {
+  background: none;
+  border: none;
+  font-size: 24px;
+  line-height: 1;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  padding: 0 4px;
+}
+
+.quick-color-modal__body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.quick-color-modal__body.has-error .form-error {
+  display: block;
+}
+
+.quick-color-modal__body.has-error .color-option-btn {
+  border-color: var(--color-danger);
+}
+
+.quick-color-modal__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
 }
 

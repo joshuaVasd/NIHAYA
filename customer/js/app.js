@@ -712,9 +712,158 @@ function showToast(title, desc = "", actionText = null, actionHref = null) {
   }, 3200);
 }
 
+const CUSTOMER_COLOR_SWATCH_MAP = {
+  black: "#1f2937",
+  white: "#f9fafb",
+  silver: "#cbd5e1",
+  gray: "#94a3b8",
+  grey: "#94a3b8",
+  "space gray": "#4b5563",
+  gold: "#d4af37",
+  yellow: "#facc15",
+  blue: "#2563eb",
+  navy: "#1e3a8a",
+  green: "#15803d",
+  purple: "#7e22ce",
+  lavender: "#c084fc",
+  pink: "#ec4899",
+  red: "#dc2626",
+  orange: "#f97316",
+  titanium: "#9ca3af",
+  midnight: "#111827",
+  starlight: "#f3f0e6",
+};
+
+function resolveCustomerColorHex(name) {
+  const lower = String(name || "").trim().toLowerCase();
+  if (CUSTOMER_COLOR_SWATCH_MAP[lower]) return CUSTOMER_COLOR_SWATCH_MAP[lower];
+  for (const [key, hex] of Object.entries(CUSTOMER_COLOR_SWATCH_MAP)) {
+    if (lower.includes(key)) return hex;
+  }
+  return "";
+}
+
+// Quick color picker modal when clicking Add to Cart on a multi-color product card
+function openQuickColorPickerModal(product, triggerButton) {
+  document.getElementById("quick-color-modal")?.remove();
+
+  let pickedColor = "";
+  const overlay = document.createElement("div");
+  overlay.id = "quick-color-modal";
+  overlay.className = "quick-color-modal";
+  overlay.setAttribute("role", "dialog");
+  overlay.setAttribute("aria-modal", "true");
+  overlay.setAttribute("aria-label", `Choose color for ${product.name}`);
+
+  const imgHtml = product.image
+    ? `<img src="${escapeHtml(product.image)}" alt="${escapeHtml(product.name)}" class="quick-color-modal__img" />`
+    : "";
+
+  overlay.innerHTML = `
+    <div class="quick-color-modal__box">
+      <div class="quick-color-modal__head">
+        <div class="quick-color-modal__prod">
+          ${imgHtml}
+          <div>
+            <div class="quick-color-modal__title">${escapeHtml(product.name)}</div>
+            <div class="quick-color-modal__price">${formatCurrency(product.price)}</div>
+          </div>
+        </div>
+        <button type="button" class="quick-color-modal__close" aria-label="Close">&times;</button>
+      </div>
+      <div class="quick-color-modal__body">
+        <p class="product-detail__qty-label" id="quick-color-label">Choose a color *</p>
+        <div class="color-options-grid" role="radiogroup" aria-label="Choose product color">
+          ${product.colors
+            .map((c) => {
+              const hex = resolveCustomerColorHex(c);
+              return `
+                <button
+                  type="button"
+                  class="color-option-btn"
+                  data-quick-color="${escapeHtml(c)}"
+                  role="radio"
+                  aria-checked="false"
+                >
+                  ${hex ? `<span class="color-option-dot" style="background:${hex}"></span>` : ""}
+                  <span>${escapeHtml(c)}</span>
+                </button>`;
+            })
+            .join("")}
+        </div>
+        <span class="form-error" id="quick-color-error" role="alert">Please select a color to add to cart.</span>
+      </div>
+      <div class="quick-color-modal__actions">
+        <button type="button" class="btn btn--secondary" data-quick-cancel>Cancel</button>
+        <button type="button" class="btn btn--primary" id="quick-color-confirm">Add to Cart</button>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(overlay);
+
+  const close = () => overlay.remove();
+  overlay.querySelector(".quick-color-modal__close")?.addEventListener("click", close);
+  overlay.querySelector("[data-quick-cancel]")?.addEventListener("click", close);
+  overlay.addEventListener("click", (e) => {
+    if (e.target === overlay) close();
+  });
+
+  const labelEl = overlay.querySelector("#quick-color-label");
+  const bodyEl = overlay.querySelector(".quick-color-modal__body");
+  overlay.querySelectorAll("[data-quick-color]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      pickedColor = btn.dataset.quickColor || "";
+      overlay.querySelectorAll("[data-quick-color]").forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle("color-option-btn--selected", active);
+        b.setAttribute("aria-checked", String(active));
+      });
+      bodyEl?.classList.remove("has-error");
+      if (labelEl) {
+        labelEl.innerHTML = `Color: <strong style="color:var(--color-primary)">${escapeHtml(pickedColor)}</strong>`;
+      }
+    });
+  });
+
+  overlay.querySelector("#quick-color-confirm")?.addEventListener("click", () => {
+    if (!pickedColor) {
+      bodyEl?.classList.add("has-error");
+      return;
+    }
+    AppState.cart.items.push({
+      id: String(product.id),
+      name: product.name,
+      brand: product.brand,
+      color: pickedColor,
+      price: product.price,
+      image: product.image || "",
+      quantity: 1,
+      selected: true,
+    });
+    AppState.cart.selectedIds.add(String(product.id));
+    if (triggerButton) {
+      triggerButton.classList.remove("btn--primary");
+      triggerButton.classList.add("btn--added");
+      triggerButton.textContent = "✓ Added";
+    }
+    saveCart(AppState.cart.items);
+    updateCartCount(AppState.cart.items.length);
+    showToast("Added to Cart!", `${product.name} (${pickedColor})`, "View Cart", "cart.html");
+    close();
+  });
+}
+
 // Add or remove item from cart
 async function addToCart(productId, button) {
-  const product = ProductService.find(productId);
+  let product = ProductService.find(productId);
+  if (!product && productId) {
+    try {
+      product = await ProductService.getById(productId);
+    } catch {
+      product = null;
+    }
+  }
   if (!product || !product.inStock) return;
 
   const existingIdx = AppState.cart.items.findIndex(
@@ -731,7 +880,7 @@ async function addToCart(productId, button) {
     showToast("Removed from cart", product.name);
   } else {
     if (Array.isArray(product.colors) && product.colors.length > 1) {
-      window.location.href = `product-detail.html?id=${encodeURIComponent(product.id)}`;
+      openQuickColorPickerModal(product, button);
       return;
     }
     const defaultColor =
@@ -753,7 +902,12 @@ async function addToCart(productId, button) {
     button.classList.remove("btn--primary");
     button.classList.add("btn--added");
     button.textContent = "✓ Added";
-    showToast("Added to Cart!", product.name, "View Cart", "cart.html");
+    showToast(
+      "Added to Cart!",
+      defaultColor ? `${product.name} (${defaultColor})` : product.name,
+      "View Cart",
+      "cart.html",
+    );
   }
 
   saveCart(AppState.cart.items);
