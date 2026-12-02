@@ -226,15 +226,6 @@ function setupColorQtyAndCart(product) {
   const minusBtn = document.querySelector('.product-detail .quantity-control__btn:first-child');
   const plusBtn = document.querySelector('.product-detail .quantity-control__btn:last-child');
 
-  minusBtn?.addEventListener('click', () => {
-    const val = parseInt(qtyValueEl.textContent, 10) || 1;
-    if (val > 1) qtyValueEl.textContent = val - 1;
-  });
-  plusBtn?.addEventListener('click', () => {
-    const val = parseInt(qtyValueEl.textContent, 10) || 1;
-    if (val < Math.min(99, product.stock)) qtyValueEl.textContent = val + 1;
-  });
-
   // Color selector state
   const availableColors = product.colors || [];
   const existingInCart = Store.Cart.items.find((i) => i.id === product.id);
@@ -245,14 +236,60 @@ function setupColorQtyAndCart(product) {
         ? availableColors[0]
         : '';
 
+  const getSelectedQty = () => {
+    const maxAllowed = Math.max(1, Math.min(99, product.stock));
+    const parsed = parseInt(qtyValueEl?.textContent || '1', 10) || 1;
+    return Math.min(maxAllowed, Math.max(1, parsed));
+  };
+
+  const syncQtyFromCart = () => {
+    if (!qtyValueEl) return;
+    const key = Store.Cart.getKey(product.id, selectedColor);
+    const inCartItem = Store.Cart.items.find((i) => Store.Cart.getKey(i.id, i.color) === key);
+    const maxAllowed = Math.max(1, Math.min(99, product.stock));
+    const targetQty = inCartItem
+      ? Math.min(maxAllowed, Math.max(1, Number(inCartItem.quantity) || 1))
+      : 1;
+    qtyValueEl.textContent = String(targetQty);
+  };
+
   const updateAddButtonLabel = () => {
     if (!addBtn) return;
     const key = Store.Cart.getKey(product.id, selectedColor);
-    const inCart = Store.Cart.items.some((i) => Store.Cart.getKey(i.id, i.color) === key);
-    addBtn.classList.toggle('btn--added', inCart);
-    addBtn.classList.toggle('btn--primary', !inCart);
-    addBtn.textContent = inCart ? (selectedColor ? `✓ Added (${selectedColor})` : '✓ Added') : 'Add to Cart';
+    const inCartItem = Store.Cart.items.find((i) => Store.Cart.getKey(i.id, i.color) === key);
+    if (inCartItem) {
+      const currentQty = getSelectedQty();
+      const cartQty = Math.max(1, Number(inCartItem.quantity) || 1);
+      if (currentQty !== cartQty) {
+        addBtn.classList.remove('btn--added');
+        addBtn.classList.add('btn--primary');
+        addBtn.textContent = selectedColor ? `Update Cart (${selectedColor})` : 'Update Cart';
+      } else {
+        addBtn.classList.remove('btn--primary');
+        addBtn.classList.add('btn--added');
+        addBtn.textContent = selectedColor ? `✓ Added (${selectedColor})` : '✓ Added';
+      }
+    } else {
+      addBtn.classList.remove('btn--added');
+      addBtn.classList.add('btn--primary');
+      addBtn.textContent = 'Add to Cart';
+    }
   };
+
+  minusBtn?.addEventListener('click', () => {
+    const val = parseInt(qtyValueEl.textContent, 10) || 1;
+    if (val > 1) {
+      qtyValueEl.textContent = String(val - 1);
+      updateAddButtonLabel();
+    }
+  });
+  plusBtn?.addEventListener('click', () => {
+    const val = parseInt(qtyValueEl.textContent, 10) || 1;
+    if (val < Math.min(99, product.stock)) {
+      qtyValueEl.textContent = String(val + 1);
+      updateAddButtonLabel();
+    }
+  });
 
   if (colorsWrap) {
     if (availableColors.length > 0) {
@@ -283,6 +320,7 @@ function setupColorQtyAndCart(product) {
             selectedColor = btn.dataset.colorChoice || '';
             colorsWrap.classList.remove('has-error');
             renderColors();
+            syncQtyFromCart();
             updateAddButtonLabel();
           });
         });
@@ -294,6 +332,7 @@ function setupColorQtyAndCart(product) {
     }
   }
 
+  syncQtyFromCart();
   updateAddButtonLabel();
 
   addBtn?.addEventListener('click', (e) => {
@@ -305,16 +344,33 @@ function setupColorQtyAndCart(product) {
     }
 
     const cartKey = Store.Cart.getKey(product.id, selectedColor);
-    const quantity = Math.min(
-      Math.min(99, product.stock),
-      Math.max(1, parseInt(qtyValueEl?.textContent || '1', 10))
-    );
+    const quantity = getSelectedQty();
     const existingIdx = Store.Cart.items.findIndex((i) => Store.Cart.getKey(i.id, i.color) === cartKey);
     const label = selectedColor ? `${product.name} (${selectedColor})` : product.name;
 
     if (existingIdx > -1) {
-      Store.Cart.items.splice(existingIdx, 1);
-      Store.showToast('Removed from cart', label);
+      const existingItem = Store.Cart.items[existingIdx];
+      const currentCartQty = Math.max(1, Number(existingItem.quantity) || 1);
+      if (quantity !== currentCartQty) {
+        const otherColorsQty = Store.Cart.getProductQty(product.id, cartKey);
+        const remainingStock = Math.max(0, Math.min(99, product.stock) - otherColorsQty);
+        if (remainingStock <= 0 || quantity > remainingStock) {
+          Store.showToast(
+            'Stock limit reached',
+            remainingStock <= 0
+              ? `You already have all ${product.stock} available units of ${product.name} in your cart.`
+              : `Only ${remainingStock} unit(s) of ${product.name} can be kept for this selection.`
+          );
+          return;
+        }
+        existingItem.quantity = quantity;
+        existingItem.stock = Number(product.stock) || 99;
+        existingItem.selected = true;
+        Store.showToast('Cart updated!', `${label} — Qty: ${quantity}`, 'View Cart', 'cart.html');
+      } else {
+        Store.Cart.items.splice(existingIdx, 1);
+        Store.showToast('Removed from cart', label);
+      }
     } else {
       const otherColorsQty = Store.Cart.getProductQty(product.id, cartKey);
       const remainingStock = Math.max(0, Math.min(99, product.stock) - otherColorsQty);
