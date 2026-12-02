@@ -1347,7 +1347,7 @@ function updateOrderSummary() {
   const shippingLabelEl = document.querySelector('[data-summary="shipping-label"]');
   if (shippingLabelEl) {
     shippingLabelEl.textContent = settings.pickupEnabled
-      ? `Shipping (${settings.deliveryLabel})`
+      ? `Shipping (${settings.deliveryLabel} / Free pickup)`
       : `Shipping (${settings.deliveryLabel})`;
   }
 
