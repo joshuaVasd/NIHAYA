@@ -3621,9 +3621,9 @@
           totalOrders: uiState.cachedItems.length,
           pendingCount: uiState.cachedItems.filter((o) => o.status === 'Pending').length,
           processingCount: uiState.cachedItems.filter((o) => o.status === 'Processing').length,
-          deliveredCount: uiState.cachedItems.filter((o) => o.status === 'Delivered').length,
+          deliveredCount: uiState.cachedItems.filter((o) => o.status === 'Delivered' || o.status === 'Completed').length,
           paidCount: uiState.cachedItems.filter((o) => o.paymentStatus === 'Paid').length,
-          paymentPendingCount: uiState.cachedItems.filter((o) => o.paymentStatus !== 'Paid').length,
+          paymentPendingCount: uiState.cachedItems.filter((o) => o.paymentStatus !== 'Paid' && o.status !== 'Cancelled').length,
         };
         uiState.pagination = res.pagination || {
           page: 1,
@@ -3651,7 +3651,7 @@
         <section class="hero-banner">
           <div>
             <h1>Orders</h1>
-            <p>${totalOrders.toLocaleString()} orders &middot; ${processingCount} processing &middot; ${deliveredCount} delivered</p>
+            <p>${totalOrders.toLocaleString()} orders &middot; ${processingCount} processing &middot; ${deliveredCount} delivered / completed</p>
           </div>
           <div class="hero-controls">
             <div class="hero-search">
@@ -3667,7 +3667,7 @@
         <section class="grid-3">
           <div class="card kpi-card"><span class="chip">Total Orders</span><p class="kpi-value">${totalOrders.toLocaleString()}</p></div>
           <div class="card kpi-card"><span class="chip">Processing</span><p class="kpi-value">${processingCount}</p></div>
-          <div class="card kpi-card"><span class="chip">Delivered</span><p class="kpi-value">${deliveredCount}</p></div>
+          <div class="card kpi-card"><span class="chip">Delivered / Completed</span><p class="kpi-value">${deliveredCount}</p></div>
         </section>
 
         <section class="card">

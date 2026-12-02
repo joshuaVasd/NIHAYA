@@ -2277,7 +2277,7 @@ async function handleApiRequest(req, res, parsedUrl) {
              COUNT(*) AS totalOrders,
              SUM(CASE WHEN status = 'Pending' THEN 1 ELSE 0 END) AS pendingCount,
              SUM(CASE WHEN status = 'Processing' THEN 1 ELSE 0 END) AS processingCount,
-             SUM(CASE WHEN status = 'Delivered' THEN 1 ELSE 0 END) AS deliveredCount,
+             SUM(CASE WHEN status IN ('Delivered', 'Completed') THEN 1 ELSE 0 END) AS deliveredCount,
              SUM(CASE WHEN payment_status = 'Paid' THEN 1 ELSE 0 END) AS paidCount,
              SUM(CASE WHEN payment_status = 'Payment Pending' AND status != 'Cancelled' THEN 1 ELSE 0 END) AS paymentPendingCount
            FROM orders`
