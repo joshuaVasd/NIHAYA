@@ -112,6 +112,12 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  // 2.5 Browser favicon
+  if (pathname === '/favicon.ico') {
+    serveStaticFile(req, res, path.join(ROOT_DIR, 'customer', 'assets', 'images'), 'favicon.ico');
+    return;
+  }
+
   // 3. Friendly root redirects
   if (pathname === '/' || pathname === '' || pathname === '/customer') {
     res.writeHead(302, { ...buildSecurityHeaders(req), Location: '/customer/index.html' });
