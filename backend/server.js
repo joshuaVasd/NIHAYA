@@ -2250,6 +2250,9 @@ async function handleApiRequest(req, res, parsedUrl) {
       if (paymentStatus && paymentStatus !== 'All' && ALLOWED_PAYMENT_STATUSES.has(paymentStatus)) {
         where.push('payment_status = ?');
         params.push(paymentStatus);
+        if (paymentStatus === 'Payment Pending' && status !== 'Cancelled') {
+          where.push("status != 'Cancelled'");
+        }
       }
 
       const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
@@ -2331,6 +2334,9 @@ async function handleApiRequest(req, res, parsedUrl) {
       if (paymentStatus && paymentStatus !== 'All' && ALLOWED_PAYMENT_STATUSES.has(paymentStatus)) {
         where.push('payment_status = ?');
         params.push(paymentStatus);
+        if (paymentStatus === 'Payment Pending' && status !== 'Cancelled') {
+          where.push("status != 'Cancelled'");
+        }
       }
       const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
       const rows = db
