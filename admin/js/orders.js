@@ -150,11 +150,11 @@ async function renderOrdersPage(root) {
                         const payCls = payStatus === 'Paid' ? 'pill-green' : 'pill-amber';
                         return `
                           <tr>
-                            <td><strong style="color:var(--primary)">#${Admin.esc(o.id)}</strong></td>
+                            <td class="cell-nowrap"><strong style="color:var(--primary)">#${Admin.esc(o.id)}</strong></td>
                             <td>${Admin.esc(o.customerName || o.fullCustomer || 'Customer')}</td>
                             <td style="color:var(--ink-muted)">${Admin.esc(formatOrderItemsLabel(o))}</td>
-                            <td class="price-green">${Admin.formatPeso(o.total)}</td>
-                            <td style="color:var(--ink-subtle)">${Admin.esc(o.date || '')}</td>
+                            <td class="price-green cell-nowrap">${Admin.formatPeso(o.total)}</td>
+                            <td class="cell-nowrap" style="color:var(--ink-subtle)">${Admin.esc(o.date || '')}</td>
                             <td>
                               <button type="button" class="status-pill ${payCls} payment-toggle-pill" data-toggle-pay="${Admin.esc(o.id)}" title="${payStatus === 'Paid' ? 'Click to mark as Payment Pending' : 'Click to verify payment as Paid'}">
                                 ${Admin.esc(payStatus)}
