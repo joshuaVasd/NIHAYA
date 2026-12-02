@@ -3741,11 +3741,11 @@
                           const itemLabel = formatOrderItemsSummary(o);
                           return `
                           <tr>
-                            <td><strong style="color:var(--primary)">#${UI.esc(o.id)}</strong></td>
+                            <td class="cell-nowrap"><strong style="color:var(--primary)">#${UI.esc(o.id)}</strong></td>
                             <td>${UI.esc(o.customerName || o.fullCustomer || 'Customer')}</td>
                             <td style="color:var(--ink-muted)">${UI.esc(itemLabel)}</td>
-                            <td class="price-green">${UI.formatPeso(o.total)}</td>
-                            <td style="color:var(--ink-subtle)">${UI.esc(o.date || '')}</td>
+                            <td class="price-green cell-nowrap">${UI.formatPeso(o.total)}</td>
+                            <td class="cell-nowrap" style="color:var(--ink-subtle)">${UI.esc(o.date || '')}</td>
                             <td>
                               <button
                                 type="button"
