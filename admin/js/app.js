@@ -1477,16 +1477,22 @@
       </div>
     `;
 
-    root.querySelector('#cat-search-input').addEventListener('input', (e) => {
+    const catSearchInput = root.querySelector('#cat-search-input');
+    const triggerCatSearch = (e) => {
+      if (e.isComposing) return;
       uiState.catSearch = e.target.value;
       const pos = e.target.selectionStart;
+      const prevScrollY = window.scrollY;
       renderProductsCategories(root, true);
+      window.scrollTo(0, prevScrollY);
       const next = document.getElementById('cat-search-input');
       if (next) {
-        next.focus();
-        next.setSelectionRange(pos, pos);
+        next.focus({ preventScroll: true });
+        if (pos !== null) next.setSelectionRange(pos, pos);
       }
-    });
+    };
+    catSearchInput?.addEventListener('input', triggerCatSearch);
+    catSearchInput?.addEventListener('compositionend', triggerCatSearch);
 
     root.querySelector('#dashed-add-cat-btn').addEventListener('click', () => openCategoryModal(null, root));
 
@@ -1890,12 +1896,18 @@
       if (selStart !== null && selEnd !== null) searchInput.setSelectionRange(selStart, selEnd);
     }
 
-    searchInput?.addEventListener('input', (e) => {
+    const triggerProdSearch = (e) => {
+      if (e.isComposing) return;
       uiState.prodSearch = e.target.value;
       uiState.prodPage = 1;
       clearTimeout(uiState.searchTimer);
-      uiState.searchTimer = setTimeout(() => renderProductsAll(root, false), 220);
-    });
+      uiState.searchTimer = setTimeout(() => {
+        const prevScrollY = window.scrollY;
+        renderProductsAll(root, false).then(() => window.scrollTo(0, prevScrollY));
+      }, 220);
+    };
+    searchInput?.addEventListener('input', triggerProdSearch);
+    searchInput?.addEventListener('compositionend', triggerProdSearch);
 
     root.querySelector('#prod-export-csv-btn')?.addEventListener('click', () => {
       const url = products.exportUrl({
@@ -2915,13 +2927,19 @@
       if (selStart !== null && selEnd !== null) searchInput.setSelectionRange(selStart, selEnd);
     }
 
-    searchInput?.addEventListener('input', (e) => {
+    const triggerCustSearch = (e) => {
+      if (e.isComposing) return;
       uiState.search = e.target.value;
       uiState.custPage = 1;
       uiState.inqPage = 1;
       clearTimeout(uiState.searchTimer);
-      uiState.searchTimer = setTimeout(() => renderCustomers(root, false), 220);
-    });
+      uiState.searchTimer = setTimeout(() => {
+        const prevScrollY = window.scrollY;
+        renderCustomers(root, false).then(() => window.scrollTo(0, prevScrollY));
+      }, 220);
+    };
+    searchInput?.addEventListener('input', triggerCustSearch);
+    searchInput?.addEventListener('compositionend', triggerCustSearch);
 
     root.querySelectorAll('[data-cf]').forEach((b) =>
       b.addEventListener('click', () => {
@@ -3808,12 +3826,18 @@
       if (selStart !== null && selEnd !== null) searchInput.setSelectionRange(selStart, selEnd);
     }
 
-    searchInput?.addEventListener('input', (e) => {
+    const triggerOrdSearch = (e) => {
+      if (e.isComposing) return;
       uiState.search = e.target.value;
       uiState.page = 1;
       clearTimeout(uiState.searchTimer);
-      uiState.searchTimer = setTimeout(() => renderOrders(root, false), 220);
-    });
+      uiState.searchTimer = setTimeout(() => {
+        const prevScrollY = window.scrollY;
+        renderOrders(root, false).then(() => window.scrollTo(0, prevScrollY));
+      }, 220);
+    };
+    searchInput?.addEventListener('input', triggerOrdSearch);
+    searchInput?.addEventListener('compositionend', triggerOrdSearch);
 
     root.querySelector('#ord-export-csv-btn')?.addEventListener('click', () => {
       const url = orders.exportUrl({
