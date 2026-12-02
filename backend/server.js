@@ -103,7 +103,14 @@ const PROTECTED_ADMIN_HTML = new Set([
   'my-account.html',
 ]);
 
-const ALLOWED_ORDER_STATUSES = new Set(['Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled']);
+const ALLOWED_ORDER_STATUSES = new Set([
+  'Pending',
+  'Processing',
+  'Shipped',
+  'Ready to Pickup',
+  'Delivered',
+  'Cancelled',
+]);
 const ALLOWED_PAYMENT_STATUSES = new Set(['Payment Pending', 'Paid']);
 const ALLOWED_PAYMENT_METHODS = new Set(['QRPH', 'QRPh', 'qrph']);
 const ALLOWED_VISIBILITY_STATUSES = new Set(['Published', 'Hidden', 'Out of Stock']);

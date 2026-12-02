@@ -754,6 +754,8 @@ async function sendOrderStatusUpdateEmail({ order, trackingUrl = '' }) {
     Shipped: pickup
       ? 'Your order is ready for pickup at our Daet store (Dolor Hotel Bldg., Vinzons Ave, Daet).'
       : 'Your order has been handed over for delivery and is on its way to you.',
+    'Ready to Pickup':
+      'Your order is ready for pickup at our Daet store (Dolor Hotel Bldg., Vinzons Ave, Daet). Please bring your order number when claiming your items.',
     Delivered: pickup
       ? 'Your order has been picked up. Please keep your receipt and original box for our 3-day replacement and 1-month service warranty.'
       : 'Your order has been marked as delivered. Please keep your receipt and original box for our 3-day replacement and 1-month service warranty.',

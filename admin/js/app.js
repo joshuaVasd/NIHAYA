@@ -851,6 +851,7 @@
       Pending: 'pill-amber',
       Processing: 'pill-blue',
       Shipped: 'pill-purple',
+      'Ready to Pickup': 'pill-green',
       Delivered: 'pill-green',
       Cancelled: 'pill-red',
       // Payment statuses
@@ -3518,7 +3519,7 @@
             <div class="card-head" style="margin-bottom:0">
               <span class="chip">Recent orders</span>
               <div class="filter-pills">
-                ${['All', 'Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled']
+                ${['All', 'Pending', 'Processing', 'Shipped', 'Ready to Pickup', 'Delivered', 'Cancelled']
                   .map((tab) => `<button type="button" class="filter-pill ${uiState.filter === tab ? 'active' : ''}" data-of="${tab}">${tab}</button>`)
                   .join('')}
               </div>
@@ -3734,7 +3735,14 @@
       const phone = o.phone || o.mobile || 'Not provided';
       const shippingFee = o.shipping !== undefined ? Number(o.shipping) : Number(o.shippingFee || 0);
       const subtotal = o.subtotal !== undefined ? Number(o.subtotal) : Math.max(0, Number(o.total || 0) - shippingFee);
-      const warrantyStatus = o.status === 'Delivered' ? 'Active' : 'Starts on delivery';
+      const isPickupOrder = String(o.deliveryMethod || '').toLowerCase().includes('pickup');
+      const warrantyStatus = isPickupOrder
+        ? o.status === 'Ready to Pickup' || o.status === 'Delivered'
+          ? 'Active'
+          : 'Starts on pickup'
+        : o.status === 'Delivered'
+          ? 'Active'
+          : 'Starts on delivery';
       const payStatus = o.paymentStatus === 'Paid' ? 'Paid' : 'Payment Pending';
 
       const itemsList =
@@ -3756,16 +3764,34 @@
 
       const proofUrl = o.proofOfPayment ? UI.mediaUrl(o.proofOfPayment) : '';
 
-      const nextStepMap = {
-        Pending: { next: 'Processing', label: 'Mark as Processing' },
-        Processing: { next: 'Shipped', label: 'Mark as Shipped' },
-        Shipped: { next: 'Delivered', label: 'Mark as Delivered' },
-        Delivered: { next: 'Delivered', label: 'Save Status' },
-        Cancelled: { next: 'Cancelled', label: 'Save Status' },
-      };
-      const nextAction = nextStepMap[o.status] || { next: 'Shipped', label: 'Mark as Shipped' };
+      const nextStepMap = isPickupOrder
+        ? {
+            Pending: { next: 'Processing', label: 'Mark as Processing' },
+            Processing: { next: 'Ready to Pickup', label: 'Mark as Ready to Pickup' },
+            'Ready to Pickup': { next: 'Ready to Pickup', label: 'Save Status' },
+            Shipped: { next: 'Ready to Pickup', label: 'Mark as Ready to Pickup' },
+            Delivered: { next: 'Ready to Pickup', label: 'Mark as Ready to Pickup' },
+            Cancelled: { next: 'Cancelled', label: 'Save Status' },
+          }
+        : {
+            Pending: { next: 'Processing', label: 'Mark as Processing' },
+            Processing: { next: 'Shipped', label: 'Mark as Shipped' },
+            Shipped: { next: 'Delivered', label: 'Mark as Delivered' },
+            Delivered: { next: 'Delivered', label: 'Save Status' },
+            Cancelled: { next: 'Cancelled', label: 'Save Status' },
+          };
+      const nextAction =
+        nextStepMap[o.status] ||
+        (isPickupOrder
+          ? { next: 'Ready to Pickup', label: 'Mark as Ready to Pickup' }
+          : { next: 'Shipped', label: 'Mark as Shipped' });
 
-      const isPickupOrder = String(o.deliveryMethod || '').toLowerCase().includes('pickup');
+      const statusOptions = isPickupOrder
+        ? ['Pending', 'Processing', 'Ready to Pickup', 'Cancelled']
+        : ['Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled'];
+      if (o.status && !statusOptions.includes(o.status)) {
+        statusOptions.unshift(o.status);
+      }
 
       const printOrderSlip = (orderObj) => {
         let sheet = document.getElementById('nihaya-print-sheet');
@@ -3998,7 +4024,7 @@
             <div class="figma-order-status-field">
               <label class="figma-order-status-label" for="figma-ord-status-select">UPDATE STATUS</label>
               <select id="figma-ord-status-select" class="figma-order-select">
-                ${['Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled']
+                ${statusOptions
                   .map((st) => `<option value="${st}" ${o.status === st ? 'selected' : ''}>${st}</option>`)
                   .join('')}
               </select>
