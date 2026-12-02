@@ -515,6 +515,8 @@ function initSchema() {
   );
   ensureColumn('payment_settings', 'pickup_hours', "TEXT NOT NULL DEFAULT 'Mon – Sun, 9:00 AM – 9:00 PM'");
   ensureColumn('products', 'colors_json', "TEXT NOT NULL DEFAULT '[]'");
+  ensureColumn('orders', 'promo_code', "TEXT NOT NULL DEFAULT ''");
+  ensureColumn('orders', 'discount', 'REAL NOT NULL DEFAULT 0');
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_idempotency ON orders(idempotency_key) WHERE idempotency_key IS NOT NULL;');
   db.exec('CREATE INDEX IF NOT EXISTS idx_sessions_admin_id ON sessions(admin_id);');
   db.exec('CREATE INDEX IF NOT EXISTS idx_products_public ON products(show_on_website, visibility_status);');
@@ -767,6 +769,8 @@ function serializeOrder(row) {
     item: itemSummary,
     qty: totalQty || 1,
     subtotal: Number(row.subtotal) || 0,
+    promoCode: row.promo_code || '',
+    discount: Number(row.discount) || 0,
     shipping: Number(row.shipping) || 0,
     shippingFee: Number(row.shipping) || 0,
     total: Number(row.total) || 0,
@@ -798,6 +802,8 @@ function serializePublicOrderStatus(row, includeTrackingToken = false) {
     paymentStatus: row.payment_status || 'Payment Pending',
     paymentMethod: row.payment_method || 'QRPh',
     subtotal: Number(row.subtotal) || 0,
+    promoCode: row.promo_code || '',
+    discount: Number(row.discount) || 0,
     shipping: Number(row.shipping) || 0,
     total: Number(row.total) || 0,
     items: items.map((i) => ({

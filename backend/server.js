@@ -103,15 +103,9 @@ const PROTECTED_ADMIN_HTML = new Set([
   'my-account.html',
 ]);
 
-const ALLOWED_ORDER_STATUSES = new Set([
-  'Pending',
-  'Processing',
-  'Shipped',
-  'Ready to Pickup',
-  'Completed',
-  'Delivered',
-  'Cancelled',
-]);
+const ALLOWED_DELIVERY_STATUSES = new Set(['Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled']);
+const ALLOWED_PICKUP_STATUSES = new Set(['Pending', 'Processing', 'Ready to Pickup', 'Completed', 'Cancelled']);
+const ALLOWED_ORDER_STATUSES = new Set([...ALLOWED_DELIVERY_STATUSES, ...ALLOWED_PICKUP_STATUSES]);
 const ALLOWED_PAYMENT_STATUSES = new Set(['Payment Pending', 'Paid']);
 const ALLOWED_PAYMENT_METHODS = new Set(['QRPH', 'QRPh', 'qrph']);
 const ALLOWED_VISIBILITY_STATUSES = new Set(['Published', 'Hidden', 'Out of Stock']);
@@ -400,6 +394,80 @@ function cleanColors(rawColors) {
   return out;
 }
 
+/**
+ * Validates an Active promotion code against server-verified order items, subtotal, and shipping.
+ * Supports percentage ("20% off"), fixed amount ("₱500 off", "500"), and free shipping ("Free shipping").
+ */
+function evaluatePromotionForOrder(rawCode, itemLines, subtotal, shipping) {
+  const code = cleanText(rawCode, 30, 'Promo code').toUpperCase();
+  if (!code) return null;
+
+  const promoRow = db.prepare('SELECT * FROM promotions WHERE UPPER(code) = UPPER(?)').get(code);
+  if (!promoRow) {
+    throw new HttpError(400, `Promo code "${code}" is invalid.`);
+  }
+  if (promoRow.status === 'Scheduled') {
+    throw new HttpError(400, `Promo code "${promoRow.code}" is not active yet.`);
+  }
+  if (promoRow.status !== 'Active') {
+    throw new HttpError(400, `Promo code "${promoRow.code}" has expired.`);
+  }
+
+  const scopeRaw = String(promoRow.scope || '').trim().toLowerCase();
+  const isStorewide =
+    !scopeRaw ||
+    /^(all|all products|all items|storewide|everything|any|entire store)$/i.test(scopeRaw);
+
+  let eligibleSubtotal = Number(subtotal) || 0;
+  if (!isStorewide) {
+    const scopeTokens = scopeRaw
+      .split(/[,&/]|\band\b/i)
+      .map((t) => t.trim().replace(/s$/, ''))
+      .filter(Boolean);
+    eligibleSubtotal = (itemLines || []).reduce((sum, line) => {
+      const cat = String(line.category || '').trim().toLowerCase().replace(/s$/, '');
+      const name = String(line.name || '').trim().toLowerCase();
+      const matches = scopeTokens.some(
+        (tok) => (cat && (cat === tok || cat.includes(tok) || tok.includes(cat))) || name.includes(tok)
+      );
+      return matches ? sum + Number(line.price || 0) * Number(line.qty || 1) : sum;
+    }, 0);
+
+    if (eligibleSubtotal <= 0) {
+      throw new HttpError(400, `Promo code "${promoRow.code}" only applies to ${promoRow.scope}.`);
+    }
+  }
+
+  const discountText = String(promoRow.discount || '').trim();
+  let discountAmount = 0;
+
+  if (/free\s*ship/i.test(discountText)) {
+    discountAmount = Math.max(0, Number(shipping) || 0);
+  } else {
+    const pctMatch = discountText.match(/(\d+(?:\.\d+)?)\s*%/);
+    if (pctMatch) {
+      const pct = Math.max(0, Math.min(100, Number(pctMatch[1]) || 0));
+      discountAmount = Math.round(eligibleSubtotal * (pct / 100) * 100) / 100;
+    } else {
+      const numMatch = discountText.match(/(\d[\d,]*(?:\.\d+)?)/);
+      if (numMatch) {
+        const flat = Number(numMatch[1].replace(/,/g, '')) || 0;
+        discountAmount = Math.min(eligibleSubtotal, Math.max(0, flat));
+      }
+    }
+  }
+
+  discountAmount = Math.min(subtotal + shipping, Math.max(0, Math.round(discountAmount * 100) / 100));
+
+  return {
+    code: promoRow.code,
+    name: promoRow.name,
+    discountLabel: promoRow.discount,
+    scope: promoRow.scope || 'all products',
+    discountAmount,
+  };
+}
+
 function cleanSpecs(rawSpecs) {
   if (!rawSpecs || typeof rawSpecs !== 'object' || Array.isArray(rawSpecs)) return {};
   const allowedKeys = [
@@ -568,6 +636,51 @@ function createAdminSession(adminId) {
 /* =========================================================
    Static File Serving (With Server-Side Admin HTML Protection)
    ========================================================= */
+
+/** Safely removes an uploaded file in backend/uploads/ when it is no longer referenced by any active record. */
+function deleteUploadIfUnused(uploadUrl) {
+  const raw = String(uploadUrl || '').trim();
+  const match = raw.match(/^\/uploads\/([a-z0-9_-]+\.(?:png|jpg|webp|gif|pdf))$/i);
+  if (!match) return;
+  const fileName = match[1];
+  if (fileName.toLowerCase().startsWith('proof-')) return;
+
+  try {
+    const usedInProducts = Number(
+      db.prepare('SELECT COUNT(*) AS count FROM products WHERE image = ?').get(raw)?.count
+    );
+    if (usedInProducts > 0) return;
+
+    const usedInGalleries = Number(
+      db.prepare('SELECT COUNT(*) AS count FROM products WHERE gallery_json LIKE ?').get(`%"${raw}"%`)?.count
+    );
+    if (usedInGalleries > 0) return;
+
+    const usedInCategories = Number(
+      db.prepare('SELECT COUNT(*) AS count FROM categories WHERE image = ?').get(raw)?.count
+    );
+    if (usedInCategories > 0) return;
+
+    const usedInAdmins = Number(
+      db.prepare('SELECT COUNT(*) AS count FROM admins WHERE photo = ?').get(raw)?.count
+    );
+    if (usedInAdmins > 0) return;
+
+    const usedInPayment = Number(
+      db.prepare('SELECT COUNT(*) AS count FROM payment_settings WHERE qr_image = ?').get(raw)?.count
+    );
+    if (usedInPayment > 0) return;
+
+    const resolvedUploads = path.resolve(UPLOADS_DIR);
+    const fullPath = path.resolve(resolvedUploads, fileName);
+    if (!fullPath.startsWith(resolvedUploads + path.sep)) return;
+    if (fs.existsSync(fullPath) && fs.statSync(fullPath).isFile()) {
+      fs.unlinkSync(fullPath);
+    }
+  } catch {
+    // Ignore cleanup errors so API mutations still succeed cleanly
+  }
+}
 
 function serveStaticFile(req, res, baseDir, relPath, { isUpload = false, isPrivate = false } = {}) {
   const safeRel = path.normalize(relPath).replace(/^(\.\.[/\\])+/, '');
@@ -1192,6 +1305,75 @@ async function handleApiRequest(req, res, parsedUrl) {
       return sendJson(req, res, 200, serializePublicOrderStatus(row, false));
     }
 
+    // Public promo code validation for customer checkout (server-authoritative discount preview)
+    if (method === 'POST' && pathname === '/api/public/promotions/validate') {
+      verifyTrustedOrigin(req);
+      const promoLimit = checkRateLimit(`promo-validate:${getClientIp(req)}`, 30, 10 * 60 * 1000);
+      if (!promoLimit.allowed) {
+        return sendJson(
+          req,
+          res,
+          429,
+          { message: 'Too many promo checks. Please wait a moment and try again.' },
+          { 'Retry-After': String(promoLimit.retryAfterSec) }
+        );
+      }
+
+      const body = await readJsonBody(req);
+      const promoCode = cleanText(body.code ?? body.promoCode, 30, 'Promo code', { required: true }).toUpperCase();
+      const rawItems = Array.isArray(body.items) ? body.items : [];
+      if (rawItems.length === 0 || rawItems.length > 50) {
+        throw new HttpError(400, 'Add at least one item to your cart before applying a promo code.');
+      }
+
+      const storeSettings = serializePaymentSettings(
+        db.prepare('SELECT * FROM payment_settings WHERE id = 1').get()
+      ) || { shippingFee: 250, pickupEnabled: true };
+      const rawDelivery = String(body.deliveryMethod || 'delivery').trim().toLowerCase();
+      const isPickup = rawDelivery === 'pickup' || rawDelivery === 'store_pickup' || rawDelivery.includes('pickup');
+      const shipping = isPickup ? 0 : Math.max(0, Number(storeSettings.shippingFee) || 0);
+
+      let subtotal = 0;
+      const pricedLines = [];
+      for (const reqItem of rawItems) {
+        const prodId = cleanText(reqItem?.id, 64, 'Product ID', { required: true });
+        const qty = Math.max(1, Math.min(99, Math.floor(Number(reqItem?.quantity ?? reqItem?.qty) || 1)));
+        const prodRow = db
+          .prepare(
+            `SELECT id, name, category, price FROM products
+             WHERE id = ? AND show_on_website = 1 AND visibility_status = 'Published'`
+          )
+          .get(prodId);
+        if (!prodRow) continue;
+        const unitPrice = Number(prodRow.price) || 0;
+        subtotal += unitPrice * qty;
+        pricedLines.push({
+          productId: prodRow.id,
+          name: prodRow.name,
+          category: prodRow.category,
+          price: unitPrice,
+          qty,
+        });
+      }
+
+      if (pricedLines.length === 0) {
+        throw new HttpError(400, 'No valid published items found in your cart.');
+      }
+
+      const evaluated = evaluatePromotionForOrder(promoCode, pricedLines, subtotal, shipping);
+      const total = Math.max(0, Math.round((subtotal - evaluated.discountAmount + shipping) * 100) / 100);
+      return sendJson(req, res, 200, {
+        valid: true,
+        code: evaluated.code,
+        name: evaluated.name,
+        discountLabel: evaluated.discountLabel,
+        discountAmount: evaluated.discountAmount,
+        subtotal,
+        shipping,
+        total,
+      });
+    }
+
     // Customer checkout order placement (atomic SQLite transaction + server-calculated prices/totals)
     if (method === 'POST' && pathname === '/api/public/orders') {
       verifyTrustedOrigin(req);
@@ -1382,7 +1564,19 @@ async function handleApiRequest(req, res, parsedUrl) {
         }
 
         const shipping = isPickup ? 0 : Math.max(0, Number(storeSettings.shippingFee) || 0);
-        const total = subtotal + shipping;
+        const promoLines = verifiedItems.map((vi) => ({
+          productId: vi.productId,
+          name: vi.name,
+          category: prodRowById.get(vi.productId)?.category || '',
+          price: vi.price,
+          qty: vi.qty,
+        }));
+        const appliedPromo = body.promoCode
+          ? evaluatePromotionForOrder(body.promoCode, promoLines, subtotal, shipping)
+          : null;
+        const promoCode = appliedPromo ? appliedPromo.code : '';
+        const discount = appliedPromo ? appliedPromo.discountAmount : 0;
+        const total = Math.max(0, Math.round((subtotal - discount + shipping) * 100) / 100);
         const orderId = `NHY-${Date.now().toString().slice(-6)}${crypto.randomInt(10, 99)}`;
         const trackingToken = crypto.randomBytes(24).toString('hex');
 
@@ -1391,8 +1585,8 @@ async function handleApiRequest(req, res, parsedUrl) {
           `INSERT INTO orders (
              id, tracking_token, idempotency_key, customer_name, email, phone, address,
              delivery_method, payment_method, payment_status, payment_verified_at, status, items_json,
-             subtotal, shipping, total, proof_of_payment, notes, created_at, updated_at
-           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Payment Pending', NULL, 'Pending', ?, ?, ?, ?, ?, ?, ?, ?)`
+             subtotal, promo_code, discount, shipping, total, proof_of_payment, notes, created_at, updated_at
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Payment Pending', NULL, 'Pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         ).run(
           orderId,
           trackingToken,
@@ -1405,6 +1599,8 @@ async function handleApiRequest(req, res, parsedUrl) {
           paymentMethod,
           JSON.stringify(verifiedItems),
           subtotal,
+          promoCode,
+          discount,
           shipping,
           total,
           proofOfPayment,
@@ -1629,11 +1825,16 @@ async function handleApiRequest(req, res, parsedUrl) {
             : auth.admin.photo;
 
         const now = new Date().toISOString();
+        const prevPhoto = auth.admin.photo;
         db.prepare(
           `UPDATE admins
            SET full_name = ?, username = ?, email = ?, mobile = ?, photo = ?, updated_at = ?
            WHERE id = ?`
         ).run(fullName, username, email, mobile, photo, now, auth.admin.id);
+
+        if (prevPhoto && prevPhoto !== photo) {
+          deleteUploadIfUnused(prevPhoto);
+        }
 
         const updated = db.prepare('SELECT * FROM admins WHERE id = ?').get(auth.admin.id);
         return sendJson(req, res, 200, serializeAdmin(updated));
@@ -1763,6 +1964,10 @@ async function handleApiRequest(req, res, parsedUrl) {
           now
         );
 
+        if (existing.qr_image && existing.qr_image !== qrImage) {
+          deleteUploadIfUnused(existing.qr_image);
+        }
+
         const updated = db.prepare('SELECT * FROM payment_settings WHERE id = 1').get();
         return sendJson(req, res, 200, serializePaymentSettings(updated));
       }
@@ -1857,11 +2062,29 @@ async function handleApiRequest(req, res, parsedUrl) {
           }
         });
 
+        if (existing.image && existing.image !== image) {
+          deleteUploadIfUnused(existing.image);
+        }
+
         return sendJson(req, res, 200, serializeCategory(db.prepare('SELECT * FROM categories WHERE id = ?').get(id)));
       }
 
       if (method === 'DELETE') {
+        const linkedCount =
+          Number(
+            db.prepare('SELECT COUNT(*) AS count FROM products WHERE LOWER(category) = LOWER(?)').get(existing.name)
+              ?.count
+          ) || 0;
+        if (linkedCount > 0) {
+          throw new HttpError(
+            409,
+            `Cannot delete category "${existing.name}" because ${linkedCount} ${linkedCount === 1 ? 'product is' : 'products are'} still assigned to it. Reassign or delete ${linkedCount === 1 ? 'that product' : 'those products'} first.`
+          );
+        }
         db.prepare('DELETE FROM categories WHERE id = ?').run(id);
+        if (existing.image) {
+          deleteUploadIfUnused(existing.image);
+        }
         return sendJson(req, res, 200, { deleted: true, id });
       }
     }
@@ -2177,10 +2400,16 @@ async function handleApiRequest(req, res, parsedUrl) {
 
         const image =
           body.image !== undefined ? persistUploadedFile(body.image, 'prod') : existing.image;
-        const galleryJson =
-          body.gallery !== undefined
-            ? JSON.stringify(persistGallery(body.gallery))
-            : existing.gallery_json;
+        const prevGallery = (() => {
+          try {
+            const parsed = JSON.parse(existing.gallery_json || '[]');
+            return Array.isArray(parsed) ? parsed : [];
+          } catch {
+            return [];
+          }
+        })();
+        const nextGallery = body.gallery !== undefined ? persistGallery(body.gallery) : prevGallery;
+        const galleryJson = JSON.stringify(nextGallery);
         const colorsJson =
           body.colors !== undefined
             ? JSON.stringify(cleanColors(body.colors))
@@ -2212,11 +2441,35 @@ async function handleApiRequest(req, res, parsedUrl) {
           id
         );
 
+        if (existing.image && existing.image !== image) {
+          deleteUploadIfUnused(existing.image);
+        }
+        const nextGallerySet = new Set(nextGallery);
+        for (const oldImg of prevGallery) {
+          if (oldImg && !nextGallerySet.has(oldImg)) {
+            deleteUploadIfUnused(oldImg);
+          }
+        }
+
         return sendJson(req, res, 200, serializeProduct(db.prepare('SELECT * FROM products WHERE id = ?').get(id)));
       }
 
       if (method === 'DELETE') {
+        const oldGallery = (() => {
+          try {
+            const parsed = JSON.parse(existing.gallery_json || '[]');
+            return Array.isArray(parsed) ? parsed : [];
+          } catch {
+            return [];
+          }
+        })();
         db.prepare('DELETE FROM products WHERE id = ?').run(id);
+        if (existing.image) {
+          deleteUploadIfUnused(existing.image);
+        }
+        for (const oldImg of oldGallery) {
+          if (oldImg) deleteUploadIfUnused(oldImg);
+        }
         return sendJson(req, res, 200, { deleted: true, id });
       }
     }
@@ -2283,7 +2536,7 @@ async function handleApiRequest(req, res, parsedUrl) {
              COUNT(*) AS totalOrders,
              SUM(CASE WHEN status = 'Pending' THEN 1 ELSE 0 END) AS pendingCount,
              SUM(CASE WHEN status = 'Processing' THEN 1 ELSE 0 END) AS processingCount,
-             SUM(CASE WHEN status = 'Delivered' THEN 1 ELSE 0 END) AS deliveredCount,
+             SUM(CASE WHEN status IN ('Delivered', 'Completed') THEN 1 ELSE 0 END) AS deliveredCount,
              SUM(CASE WHEN payment_status = 'Paid' THEN 1 ELSE 0 END) AS paidCount,
              SUM(CASE WHEN payment_status = 'Payment Pending' AND status != 'Cancelled' THEN 1 ELSE 0 END) AS paymentPendingCount
            FROM orders`
@@ -2425,11 +2678,17 @@ async function handleApiRequest(req, res, parsedUrl) {
 
       const body = await readJsonBody(req);
       const status = String(body.status || '').trim();
-      if (!ALLOWED_ORDER_STATUSES.has(status)) {
-        throw new HttpError(400, 'Invalid order status.');
+      const isPickup = String(existing.delivery_method || '').toLowerCase().includes('pickup');
+      const allowedForOrder = isPickup ? ALLOWED_PICKUP_STATUSES : ALLOWED_DELIVERY_STATUSES;
+      if (!ALLOWED_ORDER_STATUSES.has(status) || (status !== existing.status && !allowedForOrder.has(status))) {
+        throw new HttpError(
+          400,
+          isPickup
+            ? 'Store pickup orders only allow Pending, Processing, Ready to Pickup, Completed, or Cancelled.'
+            : 'Delivery orders only allow Pending, Processing, Shipped, Delivered, or Cancelled.'
+        );
       }
 
-      const isPickup = String(existing.delivery_method || '').toLowerCase().includes('pickup');
       const nextCourier = isPickup ? '' : 'LBC';
       const nextTracking = isPickup
         ? ''
@@ -2437,10 +2696,99 @@ async function handleApiRequest(req, res, parsedUrl) {
           ? cleanText(body.trackingNumber, 80, 'LBC tracking number')
           : existing.tracking_number || '';
 
-      db.prepare(
-        'UPDATE orders SET status = ?, courier = ?, tracking_number = ?, updated_at = ? WHERE id = ?'
-      ).run(status, nextCourier, nextTracking, new Date().toISOString(), id);
-      const updatedRow = db.prepare('SELECT * FROM orders WHERE id = ?').get(id);
+      const wasCancelled = existing.status === 'Cancelled';
+      const willBeCancelled = status === 'Cancelled';
+      const now = new Date().toISOString();
+
+      const updatedRow = runInTransaction(() => {
+        if (wasCancelled !== willBeCancelled) {
+          let parsedItems = [];
+          try {
+            const raw = JSON.parse(existing.items_json || '[]');
+            if (Array.isArray(raw)) parsedItems = raw;
+          } catch {
+            parsedItems = [];
+          }
+
+          const qtyByProdId = new Map();
+          for (const item of parsedItems) {
+            const prodId = String(item?.productId || item?.id || '').trim();
+            const qty = Math.max(0, Math.floor(Number(item?.qty ?? item?.quantity) || 0));
+            if (prodId && qty > 0) {
+              qtyByProdId.set(prodId, (qtyByProdId.get(prodId) || 0) + qty);
+            }
+          }
+
+          const orderTotal = Math.max(0, Number(existing.total) || 0);
+
+          if (!wasCancelled && willBeCancelled) {
+            // Cancelling an active order: restore product stock, reverse sales, and adjust customer totals
+            for (const [prodId, qty] of qtyByProdId.entries()) {
+              db.prepare(
+                `UPDATE products
+                 SET stock = stock + ?,
+                     sales = MAX(0, sales - ?),
+                     visibility_status = CASE
+                       WHEN visibility_status = 'Out of Stock' AND show_on_website = 1 AND stock + ? > 0
+                         THEN 'Published'
+                       ELSE visibility_status
+                     END,
+                     updated_at = ?
+                 WHERE id = ?`
+              ).run(qty, qty, qty, now, prodId);
+            }
+
+            if (existing.email) {
+              db.prepare(
+                `UPDATE customers
+                 SET orders_count = MAX(0, orders_count - 1),
+                     total_spent = MAX(0, total_spent - ?),
+                     status = CASE WHEN orders_count - 1 <= 0 THEN 'Inactive' ELSE status END,
+                     updated_at = ?
+                 WHERE LOWER(email) = LOWER(?)`
+              ).run(orderTotal, now, existing.email);
+            }
+          } else if (wasCancelled && !willBeCancelled) {
+            // Re-activating a cancelled order: re-verify & deduct stock, restore sales & customer totals
+            for (const [prodId, qty] of qtyByProdId.entries()) {
+              const prodRow = db.prepare('SELECT id, name, stock FROM products WHERE id = ?').get(prodId);
+              if (!prodRow) continue;
+              const decRes = db
+                .prepare(
+                  `UPDATE products
+                   SET stock = stock - ?,
+                       sales = sales + ?,
+                       visibility_status = CASE WHEN stock - ? <= 0 THEN 'Out of Stock' ELSE visibility_status END,
+                       updated_at = ?
+                   WHERE id = ? AND stock >= ?`
+                )
+                .run(qty, qty, qty, now, prodId, qty);
+              if (!decRes || decRes.changes !== 1) {
+                throw new HttpError(
+                  409,
+                  `Insufficient stock for "${prodRow.name}" to reactivate this cancelled order (only ${prodRow.stock} available).`
+                );
+              }
+            }
+
+            if (existing.email) {
+              db.prepare(
+                `UPDATE customers
+                 SET orders_count = orders_count + 1,
+                     total_spent = total_spent + ?,
+                     status = CASE WHEN orders_count + 1 > 1 THEN 'Active' ELSE 'New' END,
+                     updated_at = ?
+                 WHERE LOWER(email) = LOWER(?)`
+              ).run(orderTotal, now, existing.email);
+            }
+          }
+        }
+
+        db.prepare(
+          'UPDATE orders SET status = ?, courier = ?, tracking_number = ?, updated_at = ? WHERE id = ?'
+        ).run(status, nextCourier, nextTracking, now, id);
+        return db.prepare('SELECT * FROM orders WHERE id = ?').get(id);
+      });
       const updatedOrder = serializeOrder(updatedRow);
       if (status !== existing.status && status !== 'Pending') {
         sendOrderStatusUpdateEmail({
