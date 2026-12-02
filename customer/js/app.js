@@ -33,6 +33,7 @@ const API = {
   },
   checkout: {
     create: () => `${API_BASE_URL}/public/orders`,
+    validatePromo: () => `${API_BASE_URL}/public/promotions/validate`,
     status: (id, token) =>
       `${API_BASE_URL}/public/orders/${encodeURIComponent(id)}?token=${encodeURIComponent(token)}`,
     paymentSettings: () => `${API_BASE_URL}/public/payment-settings`,
@@ -159,6 +160,8 @@ const AppState = {
     deliveryMethod: "delivery",
     paymentMethod: "",
     paymentSettings: null,
+    promo: null,
+    promoError: "",
     proofOfPayment: null,
     formData: {
       email: "",
@@ -1391,6 +1394,56 @@ function updateOrderSummary() {
   }
 }
 
+// Validate and apply a promo code via the server-authoritative promotions API
+async function applyCheckoutPromoCode(rawCode, { silent = false } = {}) {
+  const code = String(rawCode || "").trim().toUpperCase();
+  if (!code) {
+    AppState.checkout.promoError = "Enter a promo code first.";
+    renderCheckoutSummary();
+    return false;
+  }
+
+  const itemsToOrder = AppState.cart.items.filter((i) => i.selected && !i.unavailable);
+  if (itemsToOrder.length === 0) return false;
+
+  try {
+    const res = await apiRequest(API.checkout.validatePromo(), {
+      method: "POST",
+      body: JSON.stringify({
+        code,
+        deliveryMethod: AppState.checkout.deliveryMethod || "delivery",
+        items: itemsToOrder.map((i) => ({
+          id: i.id,
+          quantity: Number(i.quantity || 1),
+        })),
+      }),
+    });
+
+    AppState.checkout.promo = {
+      code: res.code,
+      name: res.name,
+      discountLabel: res.discountLabel,
+      discountAmount: Number(res.discountAmount) || 0,
+    };
+    AppState.checkout.promoError = "";
+    renderCheckoutSummary();
+    renderPaymentStep({ startTimer: false });
+    if (!silent) {
+      showToast(
+        "Promo code applied!",
+        `${res.code} saved ${formatCurrency(res.discountAmount)}.`,
+      );
+    }
+    return true;
+  } catch (err) {
+    AppState.checkout.promo = null;
+    AppState.checkout.promoError = err?.message || "Invalid promo code.";
+    renderCheckoutSummary();
+    renderPaymentStep({ startTimer: false });
+    return false;
+  }
+}
+
 // Render order summary items and totals on checkout page
 function renderCheckoutSummary() {
   const summaryContainer = document.querySelector(
@@ -1427,18 +1480,63 @@ function renderCheckoutSummary() {
   const settings = getActivePaymentSettings();
   const isPickup = AppState.checkout.deliveryMethod === "pickup";
   const shippingFee = itemsToRender.length > 0 ? getActiveShippingFee() : 0;
-  const total = subtotal + shippingFee;
+  const appliedPromo = AppState.checkout.promo;
+  const discountAmount = appliedPromo
+    ? Math.min(subtotal + shippingFee, Math.max(0, Number(appliedPromo.discountAmount) || 0))
+    : 0;
+  const total = Math.max(0, Math.round((subtotal - discountAmount + shippingFee) * 100) / 100);
   const shippingLabel = isPickup
     ? settings.pickupLabel
     : `Shipping (${settings.deliveryLabel})`;
   const shippingValueText = shippingFee === 0 ? "Free" : formatCurrency(shippingFee);
 
+  const promoBlockHtml = appliedPromo
+    ? `
+      <div class="checkout-promo-applied">
+        <div class="checkout-promo-applied__info">
+          <span class="checkout-promo-applied__badge">${escapeHtml(appliedPromo.code)}</span>
+          <span class="checkout-promo-applied__desc">${escapeHtml(appliedPromo.discountLabel || appliedPromo.name)}</span>
+        </div>
+        <button type="button" id="btn-remove-promo" class="checkout-promo-remove">Remove</button>
+      </div>
+    `
+    : `
+      <div class="checkout-promo-box">
+        <div class="checkout-promo-row">
+          <input
+            type="text"
+            id="checkout-promo-input"
+            class="form-input checkout-promo-input"
+            placeholder="Promo code (optional)"
+            maxlength="30"
+            aria-label="Promo code"
+          />
+          <button type="button" id="btn-apply-promo" class="btn btn--secondary checkout-promo-btn">Apply</button>
+        </div>
+        ${
+          AppState.checkout.promoError
+            ? `<span class="form-error" style="display:block">${escapeHtml(AppState.checkout.promoError)}</span>`
+            : ""
+        }
+      </div>
+    `;
+
   itemsHtml += `
+    <div class="divider"></div>
+    ${promoBlockHtml}
     <div class="divider"></div>
     <div class="order-summary__row">
       <span class="order-summary__label">Subtotal</span>
       <span class="order-summary__value">${formatCurrency(subtotal)}</span>
     </div>
+    ${
+      discountAmount > 0
+        ? `<div class="order-summary__row order-summary__row--discount">
+             <span class="order-summary__label">Discount (${escapeHtml(appliedPromo.code)})</span>
+             <span class="order-summary__value">-${formatCurrency(discountAmount)}</span>
+           </div>`
+        : ""
+    }
     <div class="order-summary__row">
       <span class="order-summary__label">${escapeHtml(shippingLabel)}</span>
       <span class="order-summary__value">${escapeHtml(shippingValueText)}</span>
@@ -1454,6 +1552,29 @@ function renderCheckoutSummary() {
 
   summaryContainer.innerHTML = itemsHtml;
   initPlaceOrder();
+
+  const applyPromoBtn = document.getElementById("btn-apply-promo");
+  const promoInput = document.getElementById("checkout-promo-input");
+  const triggerPromo = async () => {
+    if (!promoInput || !applyPromoBtn) return;
+    applyPromoBtn.disabled = true;
+    applyPromoBtn.textContent = "Checking...";
+    await applyCheckoutPromoCode(promoInput.value);
+  };
+  applyPromoBtn?.addEventListener("click", triggerPromo);
+  promoInput?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      triggerPromo();
+    }
+  });
+  document.getElementById("btn-remove-promo")?.addEventListener("click", () => {
+    AppState.checkout.promo = null;
+    AppState.checkout.promoError = "";
+    renderCheckoutSummary();
+    renderPaymentStep({ startTimer: false });
+  });
+
   const backBtn = document.getElementById("btn-back-to-step-1");
   if (backBtn) {
     backBtn.onclick = () => {
@@ -1867,6 +1988,9 @@ function syncDeliveryMethodUI() {
 
   renderCheckoutSummary();
   renderPaymentStep({ startTimer: false });
+  if (AppState.checkout.promo?.code) {
+    applyCheckoutPromoCode(AppState.checkout.promo.code, { silent: true });
+  }
 }
 
 function initDeliveryOptions() {
@@ -2248,6 +2372,7 @@ async function submitPaymentAndOrder() {
         document.querySelector('#checkout-step-2 [data-field="notes"]')?.value ||
         "",
       paymentMethod: "QRPh",
+      promoCode: AppState.checkout.promo?.code || "",
       proofOfPayment: proofDataUrl,
       items: itemsToOrder.map((i) => ({
         id: i.id,
@@ -2289,6 +2414,8 @@ async function submitPaymentAndOrder() {
 
     AppState.checkout.idempotencyKey = null;
     AppState.checkout.proofOfPayment = null;
+    AppState.checkout.promo = null;
+    AppState.checkout.promoError = "";
 
     // Remove only the items that were checked out, keeping any unselected items in the cart
     const orderedKeys = new Set(

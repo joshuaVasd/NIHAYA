@@ -559,6 +559,9 @@ async function sendOrderConfirmationEmail({ order, trackingUrl, statusApiUrl }) 
     'Order Summary:',
     itemsText,
     `Subtotal: ${formatPeso(order.subtotal)}`,
+    Number(order.discount) > 0
+      ? `Discount${order.promoCode ? ` (${order.promoCode})` : ''}: -${formatPeso(order.discount)}`
+      : '',
     `${shippingRowLabel}: ${shippingDisplay}`,
     `Total: ${formatPeso(order.total)}`,
     '',
@@ -588,6 +591,14 @@ async function sendOrderConfirmationEmail({ order, trackingUrl, statusApiUrl }) 
           <td colspan="2" style="padding:8px 0 4px;color:#5c7366;">Subtotal</td>
           <td style="padding:8px 0 4px;text-align:right;">${escapeHtml(formatPeso(order.subtotal))}</td>
         </tr>
+        ${
+          Number(order.discount) > 0
+            ? `<tr>
+                 <td colspan="2" style="padding:4px 0;color:#0f6b36;">Discount${order.promoCode ? ` (${escapeHtml(order.promoCode)})` : ''}</td>
+                 <td style="padding:4px 0;text-align:right;color:#0f6b36;font-weight:600;">-${escapeHtml(formatPeso(order.discount))}</td>
+               </tr>`
+            : ''
+        }
         <tr>
           <td colspan="2" style="padding:4px 0;color:#5c7366;">${escapeHtml(shippingRowLabel)}</td>
           <td style="padding:4px 0;text-align:right;">${escapeHtml(shippingDisplay)}</td>
@@ -672,6 +683,14 @@ async function sendAdminNewOrderEmail({ to, order, adminOrdersUrl }) {
           <td colspan="2" style="padding:8px 0 4px;color:#5c7366;">Subtotal</td>
           <td style="padding:8px 0 4px;text-align:right;">${escapeHtml(formatPeso(order.subtotal))}</td>
         </tr>
+        ${
+          Number(order.discount) > 0
+            ? `<tr>
+                 <td colspan="2" style="padding:4px 0;color:#0f6b36;">Discount${order.promoCode ? ` (${escapeHtml(order.promoCode)})` : ''}</td>
+                 <td style="padding:4px 0;text-align:right;color:#0f6b36;font-weight:600;">-${escapeHtml(formatPeso(order.discount))}</td>
+               </tr>`
+            : ''
+        }
         <tr>
           <td colspan="2" style="padding:4px 0;color:#5c7366;">${escapeHtml(shippingRowLabel)}</td>
           <td style="padding:4px 0;text-align:right;">${escapeHtml(shippingDisplay)}</td>

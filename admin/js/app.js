@@ -4013,6 +4013,14 @@
               <span>Subtotal</span>
               <span>${UI.formatPeso(slipSubtotal)}</span>
             </div>
+            ${
+              Number(orderObj.discount) > 0
+                ? `<div class="print-sheet-totals-row">
+                     <span>Discount${orderObj.promoCode ? ` (${UI.esc(orderObj.promoCode)})` : ''}</span>
+                     <span>-${UI.formatPeso(orderObj.discount)}</span>
+                   </div>`
+                : ''
+            }
             <div class="print-sheet-totals-row">
               <span>${slipPickup ? 'Store Pickup' : 'LBC Shipping Fee'}</span>
               <span>${slipShipping === 0 ? 'Free' : UI.formatPeso(slipShipping)}</span>
@@ -4058,6 +4066,14 @@
                 <span class="figma-cust-label">Subtotal</span>
                 <span class="figma-cust-val">${UI.formatPeso(subtotal)}</span>
               </div>
+              ${
+                Number(o.discount) > 0
+                  ? `<div class="figma-cust-row">
+                       <span class="figma-cust-label">Discount${o.promoCode ? ` (${UI.esc(o.promoCode)})` : ''}</span>
+                       <span class="figma-cust-val" style="color:var(--primary)">-${UI.formatPeso(o.discount)}</span>
+                     </div>`
+                  : ''
+              }
               <div class="figma-cust-row">
                 <span class="figma-cust-label">Shipping fee</span>
                 <span class="figma-cust-val">${shippingFee === 0 ? 'Free' : UI.formatPeso(shippingFee)}</span>

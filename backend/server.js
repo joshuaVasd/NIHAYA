@@ -394,6 +394,80 @@ function cleanColors(rawColors) {
   return out;
 }
 
+/**
+ * Validates an Active promotion code against server-verified order items, subtotal, and shipping.
+ * Supports percentage ("20% off"), fixed amount ("₱500 off", "500"), and free shipping ("Free shipping").
+ */
+function evaluatePromotionForOrder(rawCode, itemLines, subtotal, shipping) {
+  const code = cleanText(rawCode, 30, 'Promo code').toUpperCase();
+  if (!code) return null;
+
+  const promoRow = db.prepare('SELECT * FROM promotions WHERE UPPER(code) = UPPER(?)').get(code);
+  if (!promoRow) {
+    throw new HttpError(400, `Promo code "${code}" is invalid.`);
+  }
+  if (promoRow.status === 'Scheduled') {
+    throw new HttpError(400, `Promo code "${promoRow.code}" is not active yet.`);
+  }
+  if (promoRow.status !== 'Active') {
+    throw new HttpError(400, `Promo code "${promoRow.code}" has expired.`);
+  }
+
+  const scopeRaw = String(promoRow.scope || '').trim().toLowerCase();
+  const isStorewide =
+    !scopeRaw ||
+    /^(all|all products|all items|storewide|everything|any|entire store)$/i.test(scopeRaw);
+
+  let eligibleSubtotal = Number(subtotal) || 0;
+  if (!isStorewide) {
+    const scopeTokens = scopeRaw
+      .split(/[,&/]|\band\b/i)
+      .map((t) => t.trim().replace(/s$/, ''))
+      .filter(Boolean);
+    eligibleSubtotal = (itemLines || []).reduce((sum, line) => {
+      const cat = String(line.category || '').trim().toLowerCase().replace(/s$/, '');
+      const name = String(line.name || '').trim().toLowerCase();
+      const matches = scopeTokens.some(
+        (tok) => (cat && (cat === tok || cat.includes(tok) || tok.includes(cat))) || name.includes(tok)
+      );
+      return matches ? sum + Number(line.price || 0) * Number(line.qty || 1) : sum;
+    }, 0);
+
+    if (eligibleSubtotal <= 0) {
+      throw new HttpError(400, `Promo code "${promoRow.code}" only applies to ${promoRow.scope}.`);
+    }
+  }
+
+  const discountText = String(promoRow.discount || '').trim();
+  let discountAmount = 0;
+
+  if (/free\s*ship/i.test(discountText)) {
+    discountAmount = Math.max(0, Number(shipping) || 0);
+  } else {
+    const pctMatch = discountText.match(/(\d+(?:\.\d+)?)\s*%/);
+    if (pctMatch) {
+      const pct = Math.max(0, Math.min(100, Number(pctMatch[1]) || 0));
+      discountAmount = Math.round(eligibleSubtotal * (pct / 100) * 100) / 100;
+    } else {
+      const numMatch = discountText.match(/(\d[\d,]*(?:\.\d+)?)/);
+      if (numMatch) {
+        const flat = Number(numMatch[1].replace(/,/g, '')) || 0;
+        discountAmount = Math.min(eligibleSubtotal, Math.max(0, flat));
+      }
+    }
+  }
+
+  discountAmount = Math.min(subtotal + shipping, Math.max(0, Math.round(discountAmount * 100) / 100));
+
+  return {
+    code: promoRow.code,
+    name: promoRow.name,
+    discountLabel: promoRow.discount,
+    scope: promoRow.scope || 'all products',
+    discountAmount,
+  };
+}
+
 function cleanSpecs(rawSpecs) {
   if (!rawSpecs || typeof rawSpecs !== 'object' || Array.isArray(rawSpecs)) return {};
   const allowedKeys = [
@@ -1231,6 +1305,75 @@ async function handleApiRequest(req, res, parsedUrl) {
       return sendJson(req, res, 200, serializePublicOrderStatus(row, false));
     }
 
+    // Public promo code validation for customer checkout (server-authoritative discount preview)
+    if (method === 'POST' && pathname === '/api/public/promotions/validate') {
+      verifyTrustedOrigin(req);
+      const promoLimit = checkRateLimit(`promo-validate:${getClientIp(req)}`, 30, 10 * 60 * 1000);
+      if (!promoLimit.allowed) {
+        return sendJson(
+          req,
+          res,
+          429,
+          { message: 'Too many promo checks. Please wait a moment and try again.' },
+          { 'Retry-After': String(promoLimit.retryAfterSec) }
+        );
+      }
+
+      const body = await readJsonBody(req);
+      const promoCode = cleanText(body.code ?? body.promoCode, 30, 'Promo code', { required: true }).toUpperCase();
+      const rawItems = Array.isArray(body.items) ? body.items : [];
+      if (rawItems.length === 0 || rawItems.length > 50) {
+        throw new HttpError(400, 'Add at least one item to your cart before applying a promo code.');
+      }
+
+      const storeSettings = serializePaymentSettings(
+        db.prepare('SELECT * FROM payment_settings WHERE id = 1').get()
+      ) || { shippingFee: 250, pickupEnabled: true };
+      const rawDelivery = String(body.deliveryMethod || 'delivery').trim().toLowerCase();
+      const isPickup = rawDelivery === 'pickup' || rawDelivery === 'store_pickup' || rawDelivery.includes('pickup');
+      const shipping = isPickup ? 0 : Math.max(0, Number(storeSettings.shippingFee) || 0);
+
+      let subtotal = 0;
+      const pricedLines = [];
+      for (const reqItem of rawItems) {
+        const prodId = cleanText(reqItem?.id, 64, 'Product ID', { required: true });
+        const qty = Math.max(1, Math.min(99, Math.floor(Number(reqItem?.quantity ?? reqItem?.qty) || 1)));
+        const prodRow = db
+          .prepare(
+            `SELECT id, name, category, price FROM products
+             WHERE id = ? AND show_on_website = 1 AND visibility_status = 'Published'`
+          )
+          .get(prodId);
+        if (!prodRow) continue;
+        const unitPrice = Number(prodRow.price) || 0;
+        subtotal += unitPrice * qty;
+        pricedLines.push({
+          productId: prodRow.id,
+          name: prodRow.name,
+          category: prodRow.category,
+          price: unitPrice,
+          qty,
+        });
+      }
+
+      if (pricedLines.length === 0) {
+        throw new HttpError(400, 'No valid published items found in your cart.');
+      }
+
+      const evaluated = evaluatePromotionForOrder(promoCode, pricedLines, subtotal, shipping);
+      const total = Math.max(0, Math.round((subtotal - evaluated.discountAmount + shipping) * 100) / 100);
+      return sendJson(req, res, 200, {
+        valid: true,
+        code: evaluated.code,
+        name: evaluated.name,
+        discountLabel: evaluated.discountLabel,
+        discountAmount: evaluated.discountAmount,
+        subtotal,
+        shipping,
+        total,
+      });
+    }
+
     // Customer checkout order placement (atomic SQLite transaction + server-calculated prices/totals)
     if (method === 'POST' && pathname === '/api/public/orders') {
       verifyTrustedOrigin(req);
@@ -1421,7 +1564,19 @@ async function handleApiRequest(req, res, parsedUrl) {
         }
 
         const shipping = isPickup ? 0 : Math.max(0, Number(storeSettings.shippingFee) || 0);
-        const total = subtotal + shipping;
+        const promoLines = verifiedItems.map((vi) => ({
+          productId: vi.productId,
+          name: vi.name,
+          category: prodRowById.get(vi.productId)?.category || '',
+          price: vi.price,
+          qty: vi.qty,
+        }));
+        const appliedPromo = body.promoCode
+          ? evaluatePromotionForOrder(body.promoCode, promoLines, subtotal, shipping)
+          : null;
+        const promoCode = appliedPromo ? appliedPromo.code : '';
+        const discount = appliedPromo ? appliedPromo.discountAmount : 0;
+        const total = Math.max(0, Math.round((subtotal - discount + shipping) * 100) / 100);
         const orderId = `NHY-${Date.now().toString().slice(-6)}${crypto.randomInt(10, 99)}`;
         const trackingToken = crypto.randomBytes(24).toString('hex');
 
@@ -1430,8 +1585,8 @@ async function handleApiRequest(req, res, parsedUrl) {
           `INSERT INTO orders (
              id, tracking_token, idempotency_key, customer_name, email, phone, address,
              delivery_method, payment_method, payment_status, payment_verified_at, status, items_json,
-             subtotal, shipping, total, proof_of_payment, notes, created_at, updated_at
-           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Payment Pending', NULL, 'Pending', ?, ?, ?, ?, ?, ?, ?, ?)`
+             subtotal, promo_code, discount, shipping, total, proof_of_payment, notes, created_at, updated_at
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Payment Pending', NULL, 'Pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         ).run(
           orderId,
           trackingToken,
@@ -1444,6 +1599,8 @@ async function handleApiRequest(req, res, parsedUrl) {
           paymentMethod,
           JSON.stringify(verifiedItems),
           subtotal,
+          promoCode,
+          discount,
           shipping,
           total,
           proofOfPayment,
