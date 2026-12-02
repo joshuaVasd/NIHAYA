@@ -212,7 +212,7 @@ function getAllowedCorsOrigin(req) {
   return isTrustedOrigin(clean) ? clean : null;
 }
 
-function buildSecurityHeaders(req, { isUpload = false, isApi = false } = {}) {
+function buildSecurityHeaders(req, { isUpload = false, isPdfUpload = false, isApi = false } = {}) {
   const headers = {
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'DENY',
@@ -225,8 +225,10 @@ function buildSecurityHeaders(req, { isUpload = false, isApi = false } = {}) {
   }
 
   if (isUpload) {
-    // Strictly prevent uploaded files from executing as HTML/JS or loading subresources
-    headers['Content-Security-Policy'] = "default-src 'none'; sandbox";
+    // Allow built-in browser PDF viewer for verified PDF receipts while sandboxing other uploads
+    headers['Content-Security-Policy'] = isPdfUpload
+      ? "default-src 'none'; object-src 'self'; frame-ancestors 'none'"
+      : "default-src 'none'; sandbox";
   } else if (!isApi) {
     headers['Content-Security-Policy'] = [
       "default-src 'self'",
@@ -720,10 +722,14 @@ function serveStaticFile(req, res, baseDir, relPath, { isUpload = false, isPriva
 
   const ext = path.extname(target).toLowerCase();
   const contentType = MIME_TYPES[ext] || 'application/octet-stream';
-  const headers = Object.assign(buildSecurityHeaders(req, { isUpload }), {
+  const isPdfUpload = isUpload && ext === '.pdf';
+  const headers = Object.assign(buildSecurityHeaders(req, { isUpload, isPdfUpload }), {
     'Content-Type': contentType,
     'Cache-Control': isPrivate ? 'private, no-store' : isUpload ? 'public, max-age=3600' : 'no-cache',
   });
+  if (isPdfUpload) {
+    headers['Content-Disposition'] = `inline; filename="${path.basename(target).replace(/[^a-zA-Z0-9._-]/g, '_')}"`;
+  }
   res.writeHead(200, headers);
   fs.createReadStream(target).pipe(res);
 }
