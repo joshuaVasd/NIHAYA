@@ -697,6 +697,8 @@ ol {
 .quantity-control {
   display: inline-flex;
   align-items: center;
+  align-self: flex-start;
+  width: fit-content;
   gap: 16px;
   border: 1.5px solid var(--color-surface-dark);
   border-radius: var(--radius-full);
@@ -725,6 +727,9 @@ ol {
 }
 
 .cart-item__remove {
+  align-self: flex-start;
+  padding: 0;
+  text-align: left;
   font-size: 14px;
   font-weight: 500;
   color: var(--color-danger);
