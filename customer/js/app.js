@@ -2505,6 +2505,17 @@ async function initOrderConfirmation() {
     if (payEl) payEl.textContent = savedOrder.paymentMethod || "—";
     if (totalEl) totalEl.textContent = savedOrder.total || "—";
   } else if (urlOrderId) {
+    if (!trackingToken) {
+      if (titleEl) titleEl.textContent = "Tracking link incomplete";
+      if (textEl) {
+        textEl.textContent =
+          "This order link is missing its security token. Please open the full tracking link from your confirmation email or contact our store.";
+      }
+      if (numEl) numEl.textContent = `#${urlOrderId}`;
+      if (statusEl) statusEl.textContent = "—";
+      if (payStatusEl) payStatusEl.textContent = "—";
+      return;
+    }
     if (titleEl) titleEl.textContent = "Order status";
     if (textEl) textEl.textContent = "Loading live status for your NIHAYA order…";
     if (numEl) numEl.textContent = `#${urlOrderId}`;
