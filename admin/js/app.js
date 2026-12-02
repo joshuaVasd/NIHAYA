@@ -4381,13 +4381,28 @@
           <form id="acct-password-form" class="card page-stack" style="gap:14px" novalidate>
             <div><span class="chip">Password</span></div>
 
-            <div><label class="field-label">Current Password *</label><input name="currentPassword" type="password" class="figma-input" placeholder="Enter current password" /></div>
             <div>
-              <label class="field-label">New Password *</label>
-              <input name="newPassword" type="password" class="figma-input" placeholder="Enter a new password" />
+              <div class="row-between" style="margin-bottom:4px">
+                <label class="field-label" for="acct-current-pw" style="margin:0">Current Password *</label>
+                <button type="button" class="show-pw-btn" data-toggle-pw="acct-current-pw">Show</button>
+              </div>
+              <input id="acct-current-pw" name="currentPassword" type="password" class="figma-input" placeholder="Enter current password" autocomplete="current-password" />
+            </div>
+            <div>
+              <div class="row-between" style="margin-bottom:4px">
+                <label class="field-label" for="acct-new-pw" style="margin:0">New Password *</label>
+                <button type="button" class="show-pw-btn" data-toggle-pw="acct-new-pw">Show</button>
+              </div>
+              <input id="acct-new-pw" name="newPassword" type="password" class="figma-input" placeholder="Enter a new password" autocomplete="new-password" />
               <p style="margin:6px 0 0;font-size:11.5px;color:var(--ink-subtle)">Use a long, unique password you don't use elsewhere.</p>
             </div>
-            <div><label class="field-label">Confirm New Password *</label><input name="confirmPassword" type="password" class="figma-input" placeholder="Re-enter the new password" /></div>
+            <div>
+              <div class="row-between" style="margin-bottom:4px">
+                <label class="field-label" for="acct-confirm-pw" style="margin:0">Confirm New Password *</label>
+                <button type="button" class="show-pw-btn" data-toggle-pw="acct-confirm-pw">Show</button>
+              </div>
+              <input id="acct-confirm-pw" name="confirmPassword" type="password" class="figma-input" placeholder="Re-enter the new password" autocomplete="new-password" />
+            </div>
 
             <button type="submit" id="acct-pw-btn" class="btn-solid btn-full" style="margin-top:4px">Update password</button>
           </form>
@@ -4569,6 +4584,16 @@
       } finally {
         UI.setButtonBusy(btn, false);
       }
+    });
+
+    root.querySelectorAll('[data-toggle-pw]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const input = document.getElementById(btn.dataset.togglePw);
+        if (!input) return;
+        const showing = input.type === 'text';
+        input.type = showing ? 'password' : 'text';
+        btn.textContent = showing ? 'Show' : 'Hide';
+      });
     });
 
     root.querySelector('#acct-password-form').addEventListener('submit', async (e) => {
