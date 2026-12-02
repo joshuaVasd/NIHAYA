@@ -164,8 +164,11 @@ function getLocalDateKey(date = new Date()) {
 
 function recordStorefrontVisit(req, page = '/') {
   try {
-    const visitDate = getLocalDateKey();
     const userAgent = String(req.headers['user-agent'] || '').slice(0, 200);
+    if (!userAgent || /(bot|crawler|spider|slurp|bingpreview|facebookexternalhit|headless|lighthouse|curl|wget|python-requests|postman)/i.test(userAgent)) {
+      return;
+    }
+    const visitDate = getLocalDateKey();
     const visitorHash = hashToken(`${getClientIp(req)}|${userAgent}`);
     const safePage = String(page || '/').trim().slice(0, 120) || '/';
     db.prepare(
@@ -1689,9 +1692,6 @@ async function handleApiRequest(req, res, parsedUrl) {
         .map(serializeOrder);
 
       const activeOrders = orders.filter((o) => o.status !== 'Cancelled');
-      const totalRevenue = activeOrders.reduce((sum, o) => sum + o.total, 0);
-      const totalOrders = activeOrders.length;
-      const avgOrder = activeOrders.length > 0 ? Math.round(totalRevenue / activeOrders.length) : 0;
 
       const todayDate = new Date();
       const todayKey = getLocalDateKey(todayDate);
@@ -1701,6 +1701,19 @@ async function handleApiRequest(req, res, parsedUrl) {
       const monthStartDate = new Date(todayDate);
       monthStartDate.setDate(monthStartDate.getDate() - 29);
       const monthStartKey = getLocalDateKey(monthStartDate);
+
+      const isWithinLast30Days = (o) => {
+        if (!o.createdAt) return false;
+        const created = new Date(o.createdAt);
+        if (Number.isNaN(created.getTime())) return false;
+        return getLocalDateKey(created) >= monthStartKey;
+      };
+
+      const activeOrders30dList = activeOrders.filter(isWithinLast30Days);
+      const paidOrders30d = activeOrders30dList.filter((o) => o.paymentStatus === 'Paid');
+      const totalRevenue = paidOrders30d.reduce((sum, o) => sum + o.total, 0);
+      const totalOrders = activeOrders30dList.length;
+      const avgOrder = paidOrders30d.length > 0 ? Math.round(totalRevenue / paidOrders30d.length) : 0;
 
       // Bucket active (non-cancelled) orders by local calendar date to match day labels
       const activeOrdersByDate = new Map();
@@ -1726,18 +1739,24 @@ async function handleApiRequest(req, res, parsedUrl) {
       }
 
       const perDayVisitors =
-        Number(db.prepare('SELECT COUNT(*) AS count FROM site_visits WHERE visit_date = ?').get(todayKey)?.count) || 0;
+        Number(
+          db.prepare('SELECT COUNT(DISTINCT visitor_hash) AS count FROM site_visits WHERE visit_date = ?').get(todayKey)
+            ?.count
+        ) || 0;
       const perWeekVisitors =
-        Number(db.prepare('SELECT COUNT(*) AS count FROM site_visits WHERE visit_date >= ?').get(weekStartKey)?.count) || 0;
+        Number(
+          db
+            .prepare('SELECT COUNT(DISTINCT visitor_hash) AS count FROM site_visits WHERE visit_date >= ?')
+            .get(weekStartKey)?.count
+        ) || 0;
       const perMonthVisitors =
-        Number(db.prepare('SELECT COUNT(*) AS count FROM site_visits WHERE visit_date >= ?').get(monthStartKey)?.count) || 0;
+        Number(
+          db
+            .prepare('SELECT COUNT(DISTINCT visitor_hash) AS count FROM site_visits WHERE visit_date >= ?')
+            .get(monthStartKey)?.count
+        ) || 0;
 
-      const activeOrders30d = activeOrders.filter((o) => {
-        if (!o.createdAt) return false;
-        const created = new Date(o.createdAt);
-        if (Number.isNaN(created.getTime())) return false;
-        return getLocalDateKey(created) >= monthStartKey;
-      }).length;
+      const activeOrders30d = activeOrders30dList.length;
 
       const rawConversion = perMonthVisitors > 0 ? Math.min(100, (activeOrders30d / perMonthVisitors) * 100) : 0;
       const conversionRate =
@@ -1753,7 +1772,7 @@ async function handleApiRequest(req, res, parsedUrl) {
         totalOrders,
         avgOrder,
         conversionRate,
-        revenueGrowthLabel: 'Live totals from shared database',
+        revenueGrowthLabel: 'Paid orders over the last 30 days',
         visitors: { perDay: perDayVisitors, perWeek: perWeekVisitors, perMonth: perMonthVisitors },
         weeklyOrders,
         recentOrders: orders.slice(0, 4),
@@ -1762,7 +1781,6 @@ async function handleApiRequest(req, res, parsedUrl) {
         alerts: {
           lowStockCount: products.filter((p) => p.stock > 0 && p.stock <= 9).length,
           pendingPaymentsCount: activeOrders.filter((o) => o.paymentStatus === 'Payment Pending').length,
-          failedPaymentsCount: activeOrders.filter((o) => o.paymentStatus === 'Payment Pending').length,
           pendingOrdersCount: orders.filter((o) => o.status === 'Pending').length,
         },
       });

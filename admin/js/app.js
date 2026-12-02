@@ -1188,21 +1188,21 @@
 
             <div class="card">
               <div class="card-head">
-                <span class="chip">Average visitors</span>
+                <span class="chip">Unique visitors</span>
                 <a href="./customers.html" class="view-all">View all <i data-lucide="arrow-right"></i></a>
               </div>
               <div class="visitors-grid">
                 <div>
                   <div class="visitors-val">${data.visitors.perDay.toLocaleString()}</div>
-                  <div class="visitors-lbl">Per day</div>
+                  <div class="visitors-lbl">Today</div>
                 </div>
                 <div>
                   <div class="visitors-val">${data.visitors.perWeek.toLocaleString()}</div>
-                  <div class="visitors-lbl">Per week</div>
+                  <div class="visitors-lbl">Last 7 days</div>
                 </div>
                 <div>
                   <div class="visitors-val">${data.visitors.perMonth.toLocaleString()}</div>
-                  <div class="visitors-lbl">Per month</div>
+                  <div class="visitors-lbl">Last 30 days</div>
                 </div>
               </div>
             </div>
@@ -1249,7 +1249,7 @@
                 <a href="./orders.html" class="row-between clickable-row">
                   <span style="font-size:13.5px;color:var(--ink-dark)">Pending payments</span>
                   <span style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--danger)">
-                    <span class="dot" style="background:var(--danger)"></span>${data.alerts.pendingPaymentsCount ?? data.alerts.failedPaymentsCount}
+                    <span class="dot" style="background:var(--danger)"></span>${data.alerts.pendingPaymentsCount ?? 0}
                   </span>
                 </a>
                 <a href="./orders.html" class="row-between clickable-row">
