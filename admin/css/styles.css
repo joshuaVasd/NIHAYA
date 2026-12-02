@@ -461,6 +461,7 @@ button {
   font-weight: 600;
   padding: 5px 14px;
   border-radius: var(--radius-full);
+  white-space: nowrap;
 }
 
 .view-all {
@@ -470,6 +471,8 @@ button {
   font-size: 12.5px;
   font-weight: 600;
   color: var(--primary);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .view-all:hover {
@@ -491,6 +494,15 @@ button {
   display: grid;
   grid-template-columns: 1.05fr 1.25fr 1fr;
   gap: 20px;
+}
+
+.grid-dash-row1 .card-head {
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+
+.grid-dash-row1 .chip {
+  padding: 5px 12px;
 }
 
 .grid-dash-row2 {

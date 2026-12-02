@@ -115,7 +115,7 @@ async function renderDashboard(root) {
               <a href="./products.html?view=all" class="row-between clickable-row">
                 <span style="font-size:13.5px;color:var(--ink-dark)">Low stock</span>
                 <span style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--primary)">
-                  <span class="dot" style="background:var(--primary)"></span>${data.alerts.lowStockCount} items
+                  <span class="dot" style="background:var(--primary)"></span>${data.alerts.lowStockCount} ${data.alerts.lowStockCount === 1 ? 'item' : 'items'}
                 </span>
               </a>
               <a href="./orders.html" class="row-between clickable-row">
