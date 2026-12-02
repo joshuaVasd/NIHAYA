@@ -103,15 +103,9 @@ const PROTECTED_ADMIN_HTML = new Set([
   'my-account.html',
 ]);
 
-const ALLOWED_ORDER_STATUSES = new Set([
-  'Pending',
-  'Processing',
-  'Shipped',
-  'Ready to Pickup',
-  'Completed',
-  'Delivered',
-  'Cancelled',
-]);
+const ALLOWED_DELIVERY_STATUSES = new Set(['Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled']);
+const ALLOWED_PICKUP_STATUSES = new Set(['Pending', 'Processing', 'Ready to Pickup', 'Completed', 'Cancelled']);
+const ALLOWED_ORDER_STATUSES = new Set([...ALLOWED_DELIVERY_STATUSES, ...ALLOWED_PICKUP_STATUSES]);
 const ALLOWED_PAYMENT_STATUSES = new Set(['Payment Pending', 'Paid']);
 const ALLOWED_PAYMENT_METHODS = new Set(['QRPH', 'QRPh', 'qrph']);
 const ALLOWED_VISIBILITY_STATUSES = new Set(['Published', 'Hidden', 'Out of Stock']);
@@ -2425,11 +2419,17 @@ async function handleApiRequest(req, res, parsedUrl) {
 
       const body = await readJsonBody(req);
       const status = String(body.status || '').trim();
-      if (!ALLOWED_ORDER_STATUSES.has(status)) {
-        throw new HttpError(400, 'Invalid order status.');
+      const isPickup = String(existing.delivery_method || '').toLowerCase().includes('pickup');
+      const allowedForOrder = isPickup ? ALLOWED_PICKUP_STATUSES : ALLOWED_DELIVERY_STATUSES;
+      if (!ALLOWED_ORDER_STATUSES.has(status) || (status !== existing.status && !allowedForOrder.has(status))) {
+        throw new HttpError(
+          400,
+          isPickup
+            ? 'Store pickup orders only allow Pending, Processing, Ready to Pickup, Completed, or Cancelled.'
+            : 'Delivery orders only allow Pending, Processing, Shipped, Delivered, or Cancelled.'
+        );
       }
 
-      const isPickup = String(existing.delivery_method || '').toLowerCase().includes('pickup');
       const nextCourier = isPickup ? '' : 'LBC';
       const nextTracking = isPickup
         ? ''
