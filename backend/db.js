@@ -661,17 +661,37 @@ function seedDefaults() {
     } else {
       console.warn('[NIHAYA DB] No admin account exists yet. Set ADMIN_USERNAME, ADMIN_EMAIL, and ADMIN_PASSWORD in backend/.env.');
     }
-  } else if (process.env.ADMIN_PASSWORD) {
-    const admins = db.prepare('SELECT id, password_hash FROM admins').all();
-    for (const adm of admins) {
-      if (adm.password_hash && !adm.password_hash.startsWith('argon2id$')) {
-        if (verifyPassword(process.env.ADMIN_PASSWORD, adm.password_hash).valid) {
-          db.prepare('UPDATE admins SET password_hash = ?, updated_at = ? WHERE id = ?').run(
-            hashPassword(process.env.ADMIN_PASSWORD),
+  } else {
+    const envEmail = String(process.env.ADMIN_EMAIL || '').trim().toLowerCase();
+    if (envEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(envEmail) && !envEmail.endsWith('.local')) {
+      const existingTarget = db.prepare('SELECT id FROM admins WHERE LOWER(email) = LOWER(?)').get(envEmail);
+      if (!existingTarget) {
+        const placeholderAdmin =
+          db.prepare("SELECT id, email FROM admins WHERE id = 'ADM-1' AND LOWER(email) LIKE '%.local'").get() ||
+          db.prepare("SELECT id, email FROM admins WHERE LOWER(email) LIKE '%.local' ORDER BY created_at ASC LIMIT 1").get();
+        if (placeholderAdmin) {
+          db.prepare('UPDATE admins SET email = ?, updated_at = ? WHERE id = ?').run(
+            envEmail,
             now,
-            adm.id
+            placeholderAdmin.id
           );
-          console.log('[NIHAYA DB] Upgraded existing admin password hash to Argon2id.');
+          console.log(`[NIHAYA DB] Synced admin email from "${placeholderAdmin.email}" to "${envEmail}".`);
+        }
+      }
+    }
+
+    if (process.env.ADMIN_PASSWORD) {
+      const admins = db.prepare('SELECT id, password_hash FROM admins').all();
+      for (const adm of admins) {
+        if (adm.password_hash && !adm.password_hash.startsWith('argon2id$')) {
+          if (verifyPassword(process.env.ADMIN_PASSWORD, adm.password_hash).valid) {
+            db.prepare('UPDATE admins SET password_hash = ?, updated_at = ? WHERE id = ?').run(
+              hashPassword(process.env.ADMIN_PASSWORD),
+              now,
+              adm.id
+            );
+            console.log('[NIHAYA DB] Upgraded existing admin password hash to Argon2id.');
+          }
         }
       }
     }
