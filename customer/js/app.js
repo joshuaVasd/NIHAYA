@@ -495,6 +495,17 @@ window.resetShopFilters = function () {
   const sortSelect = document.querySelector(".sort-select");
   if (sortSelect) sortSelect.value = "best-selling";
 
+  // Reset filter modal inputs and active button styling
+  const stockCheckbox = document.getElementById("filter-stock-only");
+  if (stockCheckbox) stockCheckbox.checked = false;
+  const priceMaxInput = document.getElementById("filter-price-max");
+  if (priceMaxInput) priceMaxInput.value = "";
+  const filterBtn = document.querySelector(".filter-btn");
+  if (filterBtn) {
+    filterBtn.style.borderColor = "";
+    filterBtn.style.color = "";
+  }
+
   applyShopFilters();
 };
 
