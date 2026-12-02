@@ -2081,6 +2081,7 @@ ol {
   font-size: 15px;
   color: var(--color-text-muted);
   line-height: 1.6;
+  white-space: pre-line;
 }
 
 .product-detail__qty-label {
@@ -3401,6 +3402,8 @@ ol {
 .spotlight__desc {
   font-size: 13.5px;
   color: #cde4d6;
+  line-height: 1.5;
+  white-space: pre-line;
   margin-bottom: 10px;
 }
 
