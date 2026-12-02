@@ -3921,29 +3921,6 @@
 
       const proofUrl = o.proofOfPayment ? UI.mediaUrl(o.proofOfPayment) : '';
 
-      const nextStepMap = isPickupOrder
-        ? {
-            Pending: { next: 'Processing', label: 'Mark as Processing' },
-            Processing: { next: 'Ready to Pickup', label: 'Mark as Ready to Pickup' },
-            'Ready to Pickup': { next: 'Completed', label: 'Mark as Completed' },
-            Completed: { next: 'Completed', label: 'Save Status' },
-            Shipped: { next: 'Ready to Pickup', label: 'Mark as Ready to Pickup' },
-            Delivered: { next: 'Completed', label: 'Mark as Completed' },
-            Cancelled: { next: 'Cancelled', label: 'Save Status' },
-          }
-        : {
-            Pending: { next: 'Processing', label: 'Mark as Processing' },
-            Processing: { next: 'Shipped', label: 'Mark as Shipped' },
-            Shipped: { next: 'Delivered', label: 'Mark as Delivered' },
-            Delivered: { next: 'Delivered', label: 'Save Status' },
-            Cancelled: { next: 'Cancelled', label: 'Save Status' },
-          };
-      const nextAction =
-        nextStepMap[o.status] ||
-        (isPickupOrder
-          ? { next: 'Ready to Pickup', label: 'Mark as Ready to Pickup' }
-          : { next: 'Shipped', label: 'Mark as Shipped' });
-
       const statusOptions = isPickupOrder
         ? ['Pending', 'Processing', 'Ready to Pickup', 'Completed', 'Cancelled']
         : ['Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled'];
@@ -4193,7 +4170,7 @@
                 <i data-lucide="printer"></i> Print Slip
               </button>
               <button type="button" class="btn-outline" data-modal-close>Close</button>
-              <button type="button" id="figma-ord-primary-btn" class="btn-solid">${nextAction.label}</button>
+              <button type="button" id="figma-ord-primary-btn" class="btn-solid">Done</button>
             </div>
           </div>
         `,
@@ -4206,19 +4183,6 @@
           courier: 'LBC',
           trackingNumber: trackingEl ? trackingEl.value.trim() : o.trackingNumber || '',
         };
-      };
-
-      const applyStatus = async (status, triggerBtn) => {
-        if (triggerBtn) UI.setButtonBusy(triggerBtn, true, 'Updating...');
-        try {
-          await orders.updateStatus(o.id, status, readTrackingDraft());
-          UI.toast(`Order #${o.id} updated to ${status}.`);
-          window.NIHAYA.app.refreshCurrentPage(true);
-          openOrderModal(o.id);
-        } catch (err) {
-          UI.toast(err.message || 'Failed to update order status.', 'error');
-          if (triggerBtn) UI.setButtonBusy(triggerBtn, false);
-        }
       };
 
       document.getElementById('figma-ord-save-tracking')?.addEventListener('click', async (e) => {
@@ -4257,13 +4221,39 @@
         });
       });
 
-      document.getElementById('figma-ord-status-select')?.addEventListener('change', (e) => {
-        applyStatus(e.target.value, null);
-      });
-
-      document.getElementById('figma-ord-primary-btn')?.addEventListener('click', (e) => {
+      document.getElementById('figma-ord-primary-btn')?.addEventListener('click', async (e) => {
         e.stopPropagation();
-        applyStatus(nextAction.next, e.currentTarget);
+        const btn = e.currentTarget;
+        const statusSelect = document.getElementById('figma-ord-status-select');
+        const nextStatus = statusSelect ? statusSelect.value : o.status;
+        const draft = readTrackingDraft();
+        const statusChanged = nextStatus !== o.status;
+        const trackingChanged = !isPickupOrder && draft.trackingNumber !== (o.trackingNumber || '');
+
+        if (!statusChanged && !trackingChanged) {
+          UI.closeModal();
+          return;
+        }
+
+        UI.setButtonBusy(btn, true, 'Saving...');
+        try {
+          if (statusChanged) {
+            await orders.updateStatus(o.id, nextStatus, draft);
+            UI.toast(`Order #${o.id} updated to ${nextStatus}.`);
+          } else if (trackingChanged) {
+            await orders.updateTracking(o.id, draft);
+            UI.toast(
+              draft.trackingNumber
+                ? `Saved LBC tracking #${draft.trackingNumber}.`
+                : 'LBC tracking number cleared.'
+            );
+          }
+          window.NIHAYA.app.refreshCurrentPage(true);
+          UI.closeModal();
+        } catch (err) {
+          UI.toast(err.message || 'Failed to save order changes.', 'error');
+          UI.setButtonBusy(btn, false);
+        }
       });
     } catch (err) {
       if (reqId !== activeOrderModalReqId) return;
