@@ -3305,6 +3305,11 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  if (pathname === '/favicon.ico') {
+    serveStaticFile(req, res, path.join(ROOT_DIR, 'customer', 'assets', 'images'), 'favicon.ico');
+    return;
+  }
+
   if (pathname === '/' || pathname === '') {
     res.writeHead(302, Object.assign(buildSecurityHeaders(req), { Location: '/customer/index.html' }));
     res.end();

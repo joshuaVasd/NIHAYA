@@ -1231,7 +1231,7 @@
                 <a href="./products.html?view=all" class="row-between clickable-row">
                   <span style="font-size:13.5px;color:var(--ink-dark)">Low stock</span>
                   <span style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--primary)">
-                    <span class="dot" style="background:var(--primary)"></span>${data.alerts.lowStockCount} items
+                    <span class="dot" style="background:var(--primary)"></span>${data.alerts.lowStockCount} ${data.alerts.lowStockCount === 1 ? 'item' : 'items'}
                   </span>
                 </a>
                 <a href="./orders.html" class="row-between clickable-row">
@@ -3741,11 +3741,11 @@
                           const itemLabel = formatOrderItemsSummary(o);
                           return `
                           <tr>
-                            <td><strong style="color:var(--primary)">#${UI.esc(o.id)}</strong></td>
+                            <td class="cell-nowrap"><strong style="color:var(--primary)">#${UI.esc(o.id)}</strong></td>
                             <td>${UI.esc(o.customerName || o.fullCustomer || 'Customer')}</td>
                             <td style="color:var(--ink-muted)">${UI.esc(itemLabel)}</td>
-                            <td class="price-green">${UI.formatPeso(o.total)}</td>
-                            <td style="color:var(--ink-subtle)">${UI.esc(o.date || '')}</td>
+                            <td class="price-green cell-nowrap">${UI.formatPeso(o.total)}</td>
+                            <td class="cell-nowrap" style="color:var(--ink-subtle)">${UI.esc(o.date || '')}</td>
                             <td>
                               <button
                                 type="button"

@@ -2830,24 +2830,7 @@ async function initProductDetail() {
   document.title = `${product.name} — NIHAYA`;
 
   const qtyControl = document.querySelector(".product-detail .quantity-control");
-  if (qtyControl) {
-    const minusBtn = qtyControl.querySelector(".quantity-control__btn:first-child");
-    const plusBtn = qtyControl.querySelector(".quantity-control__btn:last-child");
-    const valueEl = qtyControl.querySelector(".quantity-control__value");
-    if (minusBtn) {
-      minusBtn.onclick = () => {
-        const val = parseInt(valueEl.textContent, 10) || 1;
-        if (val > 1) valueEl.textContent = val - 1;
-      };
-    }
-    if (plusBtn) {
-      plusBtn.onclick = () => {
-        const val = parseInt(valueEl.textContent, 10) || 1;
-        const maxAllowed = Math.min(99, product.stock);
-        if (val < maxAllowed) valueEl.textContent = val + 1;
-      };
-    }
-  }
+  const qtyValueEl = qtyControl?.querySelector(".quantity-control__value") || null;
 
   if (qtyWrapEl && !product.inStock) {
     qtyWrapEl.style.display = "none";
@@ -2865,6 +2848,25 @@ async function initProductDetail() {
       : availableColors.length === 1
         ? availableColors[0]
         : "";
+
+  const getSelectedQty = () => {
+    const maxAllowed = Math.max(1, Math.min(99, product.stock));
+    const parsed = parseInt(qtyValueEl?.textContent || "1", 10) || 1;
+    return Math.min(maxAllowed, Math.max(1, parsed));
+  };
+
+  const syncDetailQtyFromCart = () => {
+    if (!qtyValueEl || !product.inStock) return;
+    const currentKey = getCartItemKey(product.id, selectedColor);
+    const inCartItem = AppState.cart.items.find(
+      (i) => getCartItemKey(i.id, i.color) === currentKey,
+    );
+    const maxAllowed = Math.max(1, Math.min(99, product.stock));
+    const targetQty = inCartItem
+      ? Math.min(maxAllowed, Math.max(1, Number(inCartItem.quantity) || 1))
+      : 1;
+    qtyValueEl.textContent = String(targetQty);
+  };
 
   const COLOR_SWATCH_MAP = {
     black: "#1f2937",
@@ -2899,19 +2901,51 @@ async function initProductDetail() {
   const syncDetailAddBtn = () => {
     if (!addBtn || !product.inStock) return;
     const currentKey = getCartItemKey(product.id, selectedColor);
-    const inCartForColor = AppState.cart.items.some(
+    const inCartItem = AppState.cart.items.find(
       (i) => getCartItemKey(i.id, i.color) === currentKey,
     );
-    if (inCartForColor) {
-      addBtn.classList.remove("btn--primary");
-      addBtn.classList.add("btn--added");
-      addBtn.textContent = selectedColor ? `✓ Added (${selectedColor})` : "✓ Added";
+    if (inCartItem) {
+      const currentQty = getSelectedQty();
+      const cartQty = Math.max(1, Number(inCartItem.quantity) || 1);
+      if (currentQty !== cartQty) {
+        addBtn.classList.remove("btn--added");
+        addBtn.classList.add("btn--primary");
+        addBtn.textContent = selectedColor ? `Update Cart (${selectedColor})` : "Update Cart";
+      } else {
+        addBtn.classList.remove("btn--primary");
+        addBtn.classList.add("btn--added");
+        addBtn.textContent = selectedColor ? `✓ Added (${selectedColor})` : "✓ Added";
+      }
     } else {
       addBtn.classList.remove("btn--added");
       addBtn.classList.add("btn--primary");
       addBtn.textContent = "Add to Cart";
     }
   };
+
+  if (qtyControl && qtyValueEl) {
+    const minusBtn = qtyControl.querySelector(".quantity-control__btn:first-child");
+    const plusBtn = qtyControl.querySelector(".quantity-control__btn:last-child");
+    if (minusBtn) {
+      minusBtn.onclick = () => {
+        const val = parseInt(qtyValueEl.textContent, 10) || 1;
+        if (val > 1) {
+          qtyValueEl.textContent = String(val - 1);
+          syncDetailAddBtn();
+        }
+      };
+    }
+    if (plusBtn) {
+      plusBtn.onclick = () => {
+        const val = parseInt(qtyValueEl.textContent, 10) || 1;
+        const maxAllowed = Math.min(99, product.stock);
+        if (val < maxAllowed) {
+          qtyValueEl.textContent = String(val + 1);
+          syncDetailAddBtn();
+        }
+      };
+    }
+  }
 
   if (colorsWrap) {
     if (availableColors.length > 0 && product.inStock) {
@@ -2948,6 +2982,7 @@ async function initProductDetail() {
             selectedColor = btn.dataset.colorChoice || "";
             colorsWrap.classList.remove("has-error");
             renderColorChoices();
+            syncDetailQtyFromCart();
             syncDetailAddBtn();
           });
         });
@@ -2969,6 +3004,7 @@ async function initProductDetail() {
       return;
     }
 
+    syncDetailQtyFromCart();
     syncDetailAddBtn();
 
     addBtn.onclick = (e) => {
@@ -2980,28 +3016,46 @@ async function initProductDetail() {
       }
 
       const cartKey = getCartItemKey(product.id, selectedColor);
-      const quantity = Math.min(
-        Math.min(99, product.stock),
-        Math.max(
-          1,
-          parseInt(
-            document.querySelector(".quantity-control__value")?.textContent || "1",
-            10,
-          ),
-        ),
-      );
+      const quantity = getSelectedQty();
 
       const existingIdx = AppState.cart.items.findIndex(
         (i) => getCartItemKey(i.id, i.color) === cartKey,
       );
       if (existingIdx > -1) {
-        AppState.cart.items.splice(existingIdx, 1);
-        AppState.cart.selectedIds.delete(cartKey);
-        syncDetailAddBtn();
-        showToast(
-          "Removed from cart",
-          selectedColor ? `${product.name} (${selectedColor})` : product.name,
-        );
+        const existingItem = AppState.cart.items[existingIdx];
+        const currentCartQty = Math.max(1, Number(existingItem.quantity) || 1);
+        if (quantity !== currentCartQty) {
+          const otherColorsQty = getCartQtyForProduct(product.id, cartKey);
+          const remainingStock = Math.max(0, Math.min(99, product.stock) - otherColorsQty);
+          if (remainingStock <= 0 || quantity > remainingStock) {
+            showToast(
+              "Stock limit reached",
+              remainingStock <= 0
+                ? `You already have all ${product.stock} available units of ${product.name} in your cart.`
+                : `Only ${remainingStock} unit(s) of ${product.name} can be kept for this selection.`,
+            );
+            return;
+          }
+          existingItem.quantity = quantity;
+          existingItem.stock = Number(product.stock) || 99;
+          existingItem.selected = true;
+          AppState.cart.selectedIds.add(cartKey);
+          syncDetailAddBtn();
+          showToast(
+            "Cart updated!",
+            `${selectedColor ? `${product.name} (${selectedColor})` : product.name} — Qty: ${quantity}`,
+            "View Cart",
+            "cart.html",
+          );
+        } else {
+          AppState.cart.items.splice(existingIdx, 1);
+          AppState.cart.selectedIds.delete(cartKey);
+          syncDetailAddBtn();
+          showToast(
+            "Removed from cart",
+            selectedColor ? `${product.name} (${selectedColor})` : product.name,
+          );
+        }
       } else {
         const otherColorsQty = getCartQtyForProduct(product.id, cartKey);
         const remainingStock = Math.max(0, Math.min(99, product.stock) - otherColorsQty);
@@ -3036,7 +3090,7 @@ async function initProductDetail() {
       }
 
       saveCart(AppState.cart.items);
-      updateCartCount(AppState.cart.items.length);
+      updateCartCount();
     };
   }
 }
