@@ -319,18 +319,31 @@ async function handleAuthRoutes(req, res, method, pathname) {
 
     const body = await readJsonBody(req);
     const email = cleanEmail(body.email, { required: true });
-    const adminRow = db
-      .prepare('SELECT id, full_name, username, email FROM admins WHERE LOWER(email) = LOWER(?)')
-      .get(email);
+    const recovery = findAdminForRecovery(email);
 
-    if (adminRow) {
+    if (recovery && recovery.recipientEmail) {
+      const { adminRow, recipientEmail } = recovery;
       const loginUrl = `${getPublicBaseUrl(req)}/admin/login.html`;
-      sendUsernameReminderEmail({
-        to: adminRow.email,
-        fullName: adminRow.full_name,
-        username: adminRow.username,
-        loginUrl,
-      }).catch((err) => console.error('[NIHAYA Mail] Username reminder email failed:', err?.message || err));
+      try {
+        const mailResult = await sendUsernameReminderEmail({
+          to: recipientEmail,
+          fullName: adminRow.full_name,
+          username: adminRow.username,
+          loginUrl,
+        });
+        console.log(
+          `[NIHAYA Mail] Username reminder email ${mailResult?.delivered ? 'delivered' : 'logged'} via ${mailResult?.mode || 'unknown'} to ${recipientEmail}`
+        );
+      } catch (err) {
+        console.error(
+          `[NIHAYA Mail] Username reminder email failed for ${recipientEmail}:`,
+          err?.message || err
+        );
+        sendJson(req, res, 502, {
+          message: 'Unable to send the username reminder email right now. Please check your mail server settings and try again.',
+        });
+        return true;
+      }
     }
 
     sendJson(req, res, 200, {

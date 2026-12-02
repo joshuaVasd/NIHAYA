@@ -152,6 +152,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('fu-different')?.addEventListener('click', () => {
       document.getElementById('fu-sent').classList.add('hidden');
       document.getElementById('fu-form').classList.remove('hidden');
+      document.getElementById('fu-email')?.focus();
     });
   }
 
