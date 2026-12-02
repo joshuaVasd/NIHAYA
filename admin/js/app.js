@@ -75,6 +75,7 @@
       ACCOUNT_PROFILE: '/account/profile',
       ACCOUNT_PASSWORD: '/account/password',
       PAYMENT_SETTINGS: '/settings/payment',
+      NOTIFICATION_COUNTS: '/notifications/counts',
     }),
   });
 
@@ -181,6 +182,7 @@
   window.NIHAYA = window.NIHAYA || {};
   window.NIHAYA.ApiError = ApiError;
   window.NIHAYA.apiClient = {
+    buildUrl,
     request,
     get: (path, options) => request('GET', path, options),
     post: (path, body, options) => request('POST', path, Object.assign({}, options, { body })),
@@ -430,6 +432,10 @@
     async remove(id) {
       return api().del(`${cfg().ENDPOINTS.PRODUCTS}/${encodeURIComponent(id)}`);
     },
+
+    exportUrl(filters = {}) {
+      return api().buildUrl(`${cfg().ENDPOINTS.PRODUCTS}/export`, filters);
+    },
   };
 
   const categoryService = {
@@ -459,14 +465,30 @@
       return api().get(`${cfg().ENDPOINTS.ORDERS}/${encodeURIComponent(id)}`);
     },
 
-    async updateStatus(id, status) {
-      return api().patch(`${cfg().ENDPOINTS.ORDERS}/${encodeURIComponent(id)}/status`, { status });
+    async updateStatus(id, status, extra = {}) {
+      const payload = Object.assign({ status }, extra);
+      const res = await api().patch(`${cfg().ENDPOINTS.ORDERS}/${encodeURIComponent(id)}/status`, payload);
+      window.NIHAYA.app?.refreshBadges?.();
+      return res;
+    },
+
+    async updateTracking(id, { courier, trackingNumber }) {
+      return api().patch(`${cfg().ENDPOINTS.ORDERS}/${encodeURIComponent(id)}/tracking`, {
+        courier,
+        trackingNumber,
+      });
     },
 
     async updatePaymentStatus(id, paymentStatus) {
-      return api().patch(`${cfg().ENDPOINTS.ORDERS}/${encodeURIComponent(id)}/payment-status`, {
+      const res = await api().patch(`${cfg().ENDPOINTS.ORDERS}/${encodeURIComponent(id)}/payment-status`, {
         paymentStatus,
       });
+      window.NIHAYA.app?.refreshBadges?.();
+      return res;
+    },
+
+    exportUrl(filters = {}) {
+      return api().buildUrl(`${cfg().ENDPOINTS.ORDERS}/export`, filters);
     },
   };
 
@@ -481,20 +503,26 @@
   };
 
   const inquiryService = {
-    async list() {
-      return api().get(cfg().ENDPOINTS.INQUIRIES);
+    async list(filters = {}) {
+      return api().get(cfg().ENDPOINTS.INQUIRIES, { query: filters });
     },
 
     async updateStatus(id, status) {
-      return api().patch(`${cfg().ENDPOINTS.INQUIRIES}/${encodeURIComponent(id)}/status`, { status });
+      const res = await api().patch(`${cfg().ENDPOINTS.INQUIRIES}/${encodeURIComponent(id)}/status`, { status });
+      window.NIHAYA.app?.refreshBadges?.();
+      return res;
     },
 
     async reply(id, payload) {
-      return api().post(`${cfg().ENDPOINTS.INQUIRIES}/${encodeURIComponent(id)}/reply`, payload);
+      const res = await api().post(`${cfg().ENDPOINTS.INQUIRIES}/${encodeURIComponent(id)}/reply`, payload);
+      window.NIHAYA.app?.refreshBadges?.();
+      return res;
     },
 
     async remove(id) {
-      return api().del(`${cfg().ENDPOINTS.INQUIRIES}/${encodeURIComponent(id)}`);
+      const res = await api().del(`${cfg().ENDPOINTS.INQUIRIES}/${encodeURIComponent(id)}`);
+      window.NIHAYA.app?.refreshBadges?.();
+      return res;
     },
   };
 
@@ -560,6 +588,12 @@
     },
   };
 
+  const notificationsService = {
+    async getCounts() {
+      return api().get(cfg().ENDPOINTS.NOTIFICATION_COUNTS);
+    },
+  };
+
   window.NIHAYA = window.NIHAYA || {};
   window.NIHAYA.services = {
     dashboard: dashboardService,
@@ -570,6 +604,7 @@
     inquiries: inquiryService,
     marketing: marketingService,
     account: accountService,
+    notifications: notificationsService,
   };
 })();
 
@@ -661,6 +696,24 @@
     return { valid: Object.keys(errors).length === 0, errors };
   }
 
+  function validateFulfillmentSettings(data) {
+    const errors = {};
+    const fee = Number(data.shippingFee);
+    if (data.shippingFee === '' || data.shippingFee === null || !Number.isFinite(fee) || fee < 0 || fee > 100000) {
+      errors.shippingFee = 'Shipping fee must be between 0 and 100,000.';
+    }
+    if (isBlank(data.deliveryLabel) || String(data.deliveryLabel).trim().length < 2) {
+      errors.deliveryLabel = 'Delivery label must be at least 2 characters.';
+    }
+    if (isBlank(data.pickupLabel) || String(data.pickupLabel).trim().length < 2) {
+      errors.pickupLabel = 'Store pickup label must be at least 2 characters.';
+    }
+    if (isBlank(data.pickupAddress) || String(data.pickupAddress).trim().length < 5) {
+      errors.pickupAddress = 'Pickup store address must be at least 5 characters.';
+    }
+    return { valid: Object.keys(errors).length === 0, errors };
+  }
+
   function validatePasswordChange(data) {
     const errors = {};
     if (isBlank(data.currentPassword)) errors.currentPassword = 'Current password is required.';
@@ -720,6 +773,7 @@
     validateBanner,
     validateProfile,
     validatePaymentSettings,
+    validateFulfillmentSettings,
     validatePasswordChange,
     validateLogin,
     validateResetPassword,
@@ -988,6 +1042,54 @@
     closeModal();
   });
 
+  /** Renders a responsive pagination bar for server-paginated admin tables. */
+  function paginationHTML({ page = 1, totalPages = 1, total = 0, limit = 10, attr = 'data-page-num' } = {}) {
+    if (total === 0) return '';
+    const start = (page - 1) * limit + 1;
+    const end = Math.min(total, page * limit);
+    const pages = [];
+    const windowSize = 2;
+    const from = Math.max(1, page - windowSize);
+    const to = Math.min(totalPages, page + windowSize);
+    if (from > 1) {
+      pages.push(1);
+      if (from > 2) pages.push('...');
+    }
+    for (let i = from; i <= to; i++) pages.push(i);
+    if (to < totalPages) {
+      if (to < totalPages - 1) pages.push('...');
+      pages.push(totalPages);
+    }
+
+    return `
+      <div class="table-pagination">
+        <span class="table-pagination-info">Showing ${start}–${end} of ${total.toLocaleString()}</span>
+        ${
+          totalPages > 1
+            ? `<div class="table-pagination-btns">
+                 <button type="button" class="page-btn" ${attr}="${page - 1}" ${page <= 1 ? 'disabled' : ''} aria-label="Previous page">&lsaquo; Prev</button>
+                 ${pages
+                   .map((p) =>
+                     p === '...'
+                       ? `<span class="page-ellipsis">&hellip;</span>`
+                       : `<button type="button" class="page-btn ${p === page ? 'active' : ''}" ${attr}="${p}" ${p === page ? 'aria-current="page"' : ''}>${p}</button>`
+                   )
+                   .join('')}
+                 <button type="button" class="page-btn" ${attr}="${page + 1}" ${page >= totalPages ? 'disabled' : ''} aria-label="Next page">Next &rsaquo;</button>
+               </div>`
+            : ''
+        }
+      </div>
+    `;
+  }
+
+  function sortIndicator(activeKey, activeDir, colKey) {
+    if (activeKey !== colKey) return '<span class="sort-arrow muted">&#8597;</span>';
+    return activeDir === 'asc'
+      ? '<span class="sort-arrow">&#9650;</span>'
+      : '<span class="sort-arrow">&#9660;</span>';
+  }
+
   window.NIHAYA = window.NIHAYA || {};
   window.NIHAYA.ui = {
     esc,
@@ -1001,6 +1103,8 @@
     loadingStateHTML,
     errorStateHTML,
     emptyStateHTML,
+    paginationHTML,
+    sortIndicator,
     setButtonBusy,
     toast,
     openModal,
@@ -1227,6 +1331,12 @@
     prodCategory: 'All',
     prodSortKey: 'name',
     prodSortDir: 'asc',
+    prodPage: 1,
+    prodLimit: 10,
+    prodPagination: { page: 1, limit: 10, total: 0, totalPages: 1 },
+    prodSummary: { totalProducts: 0, publishedCount: 0, hiddenCount: 0, lowStockCount: 0 },
+    urlCategoryApplied: false,
+    searchTimer: null,
     cachedProducts: [],
     cachedCategories: [],
   };
@@ -1581,19 +1691,50 @@
   /* -------------------------------------------------------
      All Products Table View (products.html?view=all)
      ------------------------------------------------------- */
-  /** Renders the searchable, filterable, sortable All Products table for a selected category or full catalog. */
+  /** Renders the server-paginated, filterable, sortable All Products table. */
   async function renderProductsAll(root, skipFetch = false) {
     const UI = window.NIHAYA.ui;
     const { products, categories } = window.NIHAYA.services;
 
-    if (!skipFetch) {
+    if (!uiState.urlCategoryApplied) {
       const catParam = new URLSearchParams(window.location.search).get('category');
       if (catParam) uiState.prodCategory = catParam;
-      root.innerHTML = UI.loadingStateHTML('Loading products...');
+      uiState.urlCategoryApplied = true;
+    }
+
+    if (!skipFetch) {
+      if (!root.querySelector('#prod-all-search')) {
+        root.innerHTML = UI.loadingStateHTML('Loading products...');
+      }
       try {
-        const [prodList, catList] = await Promise.all([products.list(), categories.list()]);
-        uiState.cachedProducts = prodList;
+        const [prodRes, catList] = await Promise.all([
+          products.list({
+            page: uiState.prodPage,
+            limit: uiState.prodLimit,
+            q: uiState.prodSearch.trim(),
+            category: uiState.prodCategory,
+            filter: uiState.prodFilter,
+            sort: uiState.prodSortKey,
+            dir: uiState.prodSortDir,
+          }),
+          uiState.cachedCategories.length ? Promise.resolve(uiState.cachedCategories) : categories.list(),
+        ]);
+        const items = Array.isArray(prodRes) ? prodRes : prodRes.items || [];
+        uiState.cachedProducts = items;
         uiState.cachedCategories = catList;
+        uiState.prodSummary = prodRes.summary || {
+          totalProducts: items.length,
+          publishedCount: items.filter((p) => p.visibilityStatus === 'Published').length,
+          hiddenCount: items.filter((p) => p.visibilityStatus === 'Hidden').length,
+          lowStockCount: items.filter((p) => p.stock > 0 && p.stock <= 9).length,
+        };
+        uiState.prodPagination = prodRes.pagination || {
+          page: 1,
+          limit: uiState.prodLimit,
+          total: items.length,
+          totalPages: 1,
+        };
+        uiState.prodPage = uiState.prodPagination.page;
       } catch (err) {
         root.innerHTML = UI.errorStateHTML(err.message);
         root.querySelector('[data-retry-page]')?.addEventListener('click', () => renderProductsAll(root));
@@ -1601,51 +1742,36 @@
       }
     }
 
-    const q = uiState.prodSearch.trim().toLowerCase();
-    const lowCount = uiState.cachedProducts.filter((p) => p.stock > 0 && p.stock <= 9).length;
-    const publishedCount = uiState.cachedProducts.filter((p) => (p.visibilityStatus || 'Published') === 'Published').length;
-    const hiddenCount = uiState.cachedProducts.filter((p) => p.visibilityStatus === 'Hidden').length;
-
-    const filtered = uiState.cachedProducts
-      .filter((p) => {
-        const st = UI.getStockLabel(p.stock);
-        const vis = p.visibilityStatus || (p.showOnWebsite === false ? 'Hidden' : p.stock <= 0 ? 'Out of Stock' : 'Published');
-        const matchQ = !q || p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q);
-        const matchF =
-          uiState.prodFilter === 'All' ||
-          vis === uiState.prodFilter ||
-          st === uiState.prodFilter;
-        const matchCat = uiState.prodCategory === 'All' || p.category === uiState.prodCategory;
-        return matchQ && matchF && matchCat;
-      })
-      .sort((a, b) => {
-        const dir = uiState.prodSortDir === 'asc' ? 1 : -1;
-        if (uiState.prodSortKey === 'price' || uiState.prodSortKey === 'stock') {
-          return (a[uiState.prodSortKey] - b[uiState.prodSortKey]) * dir;
-        }
-        return String(a[uiState.prodSortKey] || '').localeCompare(String(b[uiState.prodSortKey] || '')) * dir;
-      });
+    const { totalProducts, publishedCount, hiddenCount, lowStockCount } = uiState.prodSummary;
+    const filtered = uiState.cachedProducts;
+    const activeEl = document.activeElement;
+    const wasSearching = activeEl && activeEl.id === 'prod-all-search';
+    const selStart = wasSearching ? activeEl.selectionStart : null;
+    const selEnd = wasSearching ? activeEl.selectionEnd : null;
 
     root.innerHTML = `
       <div class="page-stack">
         <section class="hero-banner">
           <div>
             <h1>All products</h1>
-            <p>${uiState.cachedProducts.length} products across ${uiState.cachedCategories.length} categories &middot; ${publishedCount} published &middot; ${hiddenCount} hidden${uiState.prodCategory !== 'All' ? ` &middot; Filtered: ${UI.esc(uiState.prodCategory)}` : ''}</p>
+            <p>${totalProducts} products across ${uiState.cachedCategories.length} categories &middot; ${publishedCount} published &middot; ${hiddenCount} hidden${uiState.prodCategory !== 'All' ? ` &middot; Filtered: ${UI.esc(uiState.prodCategory)}` : ''}</p>
           </div>
           <div class="hero-controls">
             <div class="hero-search">
               <i data-lucide="search"></i>
               <input id="prod-all-search" type="text" value="${UI.esc(uiState.prodSearch)}" placeholder="Search by product name" />
             </div>
+            <button type="button" id="prod-export-csv-btn" class="btn-hero-outline">
+              <i data-lucide="download"></i> Export CSV
+            </button>
             <a href="./add-product.html" class="btn-hero-green">Add Product</a>
           </div>
         </section>
 
         <section class="grid-3">
-          <div class="card kpi-card"><span class="chip">Total products</span><p class="kpi-value">${uiState.cachedProducts.length}</p></div>
+          <div class="card kpi-card"><span class="chip">Total products</span><p class="kpi-value">${totalProducts}</p></div>
           <div class="card kpi-card"><span class="chip">Published on shop</span><p class="kpi-value">${publishedCount}</p></div>
-          <div class="card kpi-card"><span class="chip">Hidden / Low stock</span><p class="kpi-value">${hiddenCount} / ${lowCount}</p></div>
+          <div class="card kpi-card"><span class="chip">Hidden / Low stock</span><p class="kpi-value">${hiddenCount} / ${lowStockCount}</p></div>
         </section>
 
         <section class="card">
@@ -1669,10 +1795,10 @@
             <table class="figma-table">
               <thead>
                 <tr>
-                  <th class="sortable" data-psort="name">PRODUCT</th>
-                  <th>CATEGORY</th>
-                  <th class="sortable" data-psort="price">PRICE</th>
-                  <th class="sortable" data-psort="stock">STOCK</th>
+                  <th class="sortable" data-psort="name">PRODUCT ${UI.sortIndicator(uiState.prodSortKey, uiState.prodSortDir, 'name')}</th>
+                  <th class="sortable" data-psort="category">CATEGORY ${UI.sortIndicator(uiState.prodSortKey, uiState.prodSortDir, 'category')}</th>
+                  <th class="sortable" data-psort="price">PRICE ${UI.sortIndicator(uiState.prodSortKey, uiState.prodSortDir, 'price')}</th>
+                  <th class="sortable" data-psort="stock">STOCK ${UI.sortIndicator(uiState.prodSortKey, uiState.prodSortDir, 'stock')}</th>
                   <th>VISIBILITY</th>
                   <th class="text-right">ACTION</th>
                 </tr>
@@ -1690,7 +1816,7 @@
                               : vis === 'Out of Stock'
                               ? 'vis-out'
                               : 'vis-hidden';
-                          const initial = (p.name[0] || 'P').toUpperCase();
+                          const initial = UI.esc((p.name[0] || 'P').toUpperCase());
                           return `
                             <tr>
                               <td>
@@ -1719,30 +1845,48 @@
               </tbody>
             </table>
           </div>
+          ${UI.paginationHTML(Object.assign({}, uiState.prodPagination, { attr: 'data-prod-page' }))}
         </section>
       </div>
     `;
 
-    root.querySelector('#prod-all-search').addEventListener('input', (e) => {
+    const searchInput = root.querySelector('#prod-all-search');
+    if (wasSearching && searchInput) {
+      searchInput.focus();
+      if (selStart !== null && selEnd !== null) searchInput.setSelectionRange(selStart, selEnd);
+    }
+
+    searchInput?.addEventListener('input', (e) => {
       uiState.prodSearch = e.target.value;
-      const pos = e.target.selectionStart;
-      renderProductsAll(root, true);
-      const next = document.getElementById('prod-all-search');
-      if (next) {
-        next.focus();
-        next.setSelectionRange(pos, pos);
-      }
+      uiState.prodPage = 1;
+      clearTimeout(uiState.searchTimer);
+      uiState.searchTimer = setTimeout(() => renderProductsAll(root, false), 220);
+    });
+
+    root.querySelector('#prod-export-csv-btn')?.addEventListener('click', () => {
+      const url = products.exportUrl({
+        q: uiState.prodSearch.trim(),
+        category: uiState.prodCategory,
+        filter: uiState.prodFilter,
+      });
+      window.location.href = url;
+      UI.toast('Exporting inventory CSV...');
     });
 
     root.querySelector('#clear-cat-filter')?.addEventListener('click', () => {
       uiState.prodCategory = 'All';
-      window.location.href = './products.html?view=all';
+      uiState.prodPage = 1;
+      const url = new URL(window.location.href);
+      url.searchParams.delete('category');
+      window.history.replaceState({}, '', url.toString());
+      renderProductsAll(root, false);
     });
 
     root.querySelectorAll('[data-pf]').forEach((b) =>
       b.addEventListener('click', () => {
         uiState.prodFilter = b.dataset.pf;
-        renderProductsAll(root, true);
+        uiState.prodPage = 1;
+        renderProductsAll(root, false);
       })
     );
 
@@ -1754,7 +1898,17 @@
           uiState.prodSortKey = k;
           uiState.prodSortDir = 'asc';
         }
-        renderProductsAll(root, true);
+        uiState.prodPage = 1;
+        renderProductsAll(root, false);
+      })
+    );
+
+    root.querySelectorAll('[data-prod-page]').forEach((btn) =>
+      btn.addEventListener('click', () => {
+        const nextPage = Number(btn.dataset.prodPage);
+        if (!Number.isFinite(nextPage) || nextPage < 1 || nextPage === uiState.prodPage) return;
+        uiState.prodPage = nextPage;
+        renderProductsAll(root, false);
       })
     );
 
@@ -1767,13 +1921,11 @@
         select.disabled = true;
         try {
           const updated = await products.updateVisibility(id, { visibilityStatus, showOnWebsite });
-          const idx = uiState.cachedProducts.findIndex((item) => item.id === id);
-          if (idx !== -1) uiState.cachedProducts[idx] = updated;
           UI.toast(`Visibility updated to "${updated.visibilityStatus}".`);
-          renderProductsAll(root, true);
+          renderProductsAll(root, false);
         } catch (err) {
           UI.toast(err.message || 'Failed to update product visibility.', 'error');
-          renderProductsAll(root);
+          renderProductsAll(root, false);
         }
       });
     });
@@ -1812,6 +1964,93 @@
     let showOnWebsite = editing ? Boolean(editing.showOnWebsite) && visibilityStatus !== 'Hidden' : true;
     const selectedCategory = editing?.category || catList[0]?.name || 'Cellphone';
     const sp = editing?.specs || {};
+    const specDraft = Object.assign({}, sp);
+
+    const SPEC_TEMPLATES = {
+      cellphone: [
+        { key: 'brand', label: 'Brand', placeholder: 'e.g. Samsung' },
+        { key: 'model', label: 'Model', placeholder: 'e.g. Galaxy A55 5G' },
+        { key: 'ram', label: 'RAM', placeholder: 'e.g. 8 GB' },
+        { key: 'storage', label: 'Storage', placeholder: 'e.g. 256 GB' },
+        { key: 'display', label: 'Display', placeholder: 'e.g. 6.6-inch Super AMOLED' },
+        { key: 'battery', label: 'Battery', placeholder: 'e.g. 5,000 mAh' },
+        { key: 'camera', label: 'Camera', placeholder: 'e.g. 50 MP Triple + 32 MP Selfie' },
+        { key: 'color', label: 'Color', placeholder: 'e.g. Awesome Navy' },
+        { key: 'warranty', label: 'Warranty', placeholder: 'e.g. 1 year official warranty' },
+      ],
+      laptop: [
+        { key: 'brand', label: 'Brand', placeholder: 'e.g. Lenovo' },
+        { key: 'model', label: 'Model', placeholder: 'e.g. IdeaPad Slim 3' },
+        { key: 'processor', label: 'Processor', placeholder: 'e.g. Intel Core i5-13420H' },
+        { key: 'ram', label: 'RAM', placeholder: 'e.g. 16 GB DDR5' },
+        { key: 'storage', label: 'Storage', placeholder: 'e.g. 512 GB NVMe SSD' },
+        { key: 'display', label: 'Display', placeholder: 'e.g. 15.6-inch FHD IPS' },
+        { key: 'graphics', label: 'Graphics', placeholder: 'e.g. Intel UHD / RTX 4050' },
+        { key: 'os', label: 'Operating System', placeholder: 'e.g. Windows 11 Home' },
+        { key: 'battery', label: 'Battery', placeholder: 'e.g. 47 Wh (up to 8 hrs)' },
+        { key: 'warranty', label: 'Warranty', placeholder: 'e.g. 1 year service warranty' },
+      ],
+      airbuds: [
+        { key: 'brand', label: 'Brand', placeholder: 'e.g. Apple / Soundcore' },
+        { key: 'model', label: 'Model', placeholder: 'e.g. AirPods Pro 2' },
+        { key: 'driver', label: 'Driver Size', placeholder: 'e.g. 11 mm dynamic driver' },
+        { key: 'anc', label: 'Noise Cancellation (ANC)', placeholder: 'e.g. Active Noise Cancellation' },
+        { key: 'connectivity', label: 'Connectivity', placeholder: 'e.g. Bluetooth 5.3' },
+        { key: 'batteryLife', label: 'Battery Life', placeholder: 'e.g. 6 hrs (30 hrs with case)' },
+        { key: 'chargingPort', label: 'Charging Port', placeholder: 'e.g. USB-C / Wireless' },
+        { key: 'waterResistance', label: 'Water Resistance', placeholder: 'e.g. IPX4 splash resistant' },
+        { key: 'color', label: 'Color', placeholder: 'e.g. White' },
+        { key: 'warranty', label: 'Warranty', placeholder: 'e.g. 1 month store warranty' },
+      ],
+      charger: [
+        { key: 'brand', label: 'Brand', placeholder: 'e.g. Anker / UGREEN' },
+        { key: 'model', label: 'Model', placeholder: 'e.g. Nexode 65W GaN' },
+        { key: 'wattage', label: 'Output Wattage', placeholder: 'e.g. 65W Max' },
+        { key: 'ports', label: 'Ports', placeholder: 'e.g. 2x USB-C, 1x USB-A' },
+        { key: 'protocol', label: 'Fast-Charge Protocol', placeholder: 'e.g. PD 3.0 / PPS / QC 4.0' },
+        { key: 'cableIncluded', label: 'Cable Included', placeholder: 'e.g. 1.5m USB-C to USB-C (100W)' },
+        { key: 'compatibility', label: 'Compatibility', placeholder: 'e.g. Phones, Tablets, USB-C Laptops' },
+        { key: 'color', label: 'Color', placeholder: 'e.g. Space Gray' },
+        { key: 'warranty', label: 'Warranty', placeholder: 'e.g. 3 months replacement' },
+      ],
+      powerbank: [
+        { key: 'brand', label: 'Brand', placeholder: 'e.g. Romoss / Anker' },
+        { key: 'model', label: 'Model', placeholder: 'e.g. PowerCore 20K' },
+        { key: 'capacity', label: 'Capacity (mAh)', placeholder: 'e.g. 20,000 mAh' },
+        { key: 'outputWattage', label: 'Output Wattage', placeholder: 'e.g. 22.5W / 30W PD' },
+        { key: 'ports', label: 'Output Ports', placeholder: 'e.g. 2x USB-A, 1x USB-C' },
+        { key: 'inputPort', label: 'Input Port', placeholder: 'e.g. USB-C 18W Fast Recharge' },
+        { key: 'weight', label: 'Weight', placeholder: 'e.g. 350 g' },
+        { key: 'color', label: 'Color', placeholder: 'e.g. Matte Black' },
+        { key: 'warranty', label: 'Warranty', placeholder: 'e.g. 3 months warranty' },
+      ],
+      default: [
+        { key: 'brand', label: 'Brand', placeholder: 'e.g. Brand name' },
+        { key: 'model', label: 'Model', placeholder: 'e.g. Model number' },
+        { key: 'compatibility', label: 'Compatibility', placeholder: 'e.g. Universal / iOS & Android' },
+        { key: 'material', label: 'Material', placeholder: 'e.g. Aluminum / Silicone' },
+        { key: 'dimensions', label: 'Dimensions', placeholder: 'e.g. 120 x 65 x 15 mm' },
+        { key: 'weight', label: 'Weight', placeholder: 'e.g. 150 g' },
+        { key: 'color', label: 'Color', placeholder: 'e.g. Black' },
+        { key: 'warranty', label: 'Warranty', placeholder: 'e.g. 1 month store warranty' },
+      ],
+    };
+
+    function resolveSpecTemplate(categoryName) {
+      const norm = String(categoryName || '').toLowerCase();
+      if (norm.includes('phone') || norm.includes('mobile') || norm.includes('tablet')) return SPEC_TEMPLATES.cellphone;
+      if (norm.includes('laptop') || norm.includes('notebook') || norm.includes('computer')) return SPEC_TEMPLATES.laptop;
+      if (norm.includes('bud') || norm.includes('ear') || norm.includes('headphone') || norm.includes('audio')) return SPEC_TEMPLATES.airbuds;
+      if (norm.includes('powerbank') || norm.includes('power bank')) return SPEC_TEMPLATES.powerbank;
+      if (norm.includes('charger') || norm.includes('adapter') || norm.includes('cable')) return SPEC_TEMPLATES.charger;
+      return SPEC_TEMPLATES.default;
+    }
+
+    function formatFallbackSpecLabel(key) {
+      return String(key || '')
+        .replace(/([a-z])([A-Z])/g, '$1 $2')
+        .replace(/\b\w/g, (c) => c.toUpperCase());
+    }
 
     /** Validates and reads an image file (PNG/JPG/WebP up to 5 MB) as a data URL. */
     function readImageFile(file, onLoaded) {
@@ -1928,18 +2167,10 @@
                 <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap">
                   <strong style="font-size:15px;color:var(--primary)">Specifications</strong>
                   <span id="ap-spec-chip" class="chip" style="font-size:11.5px;padding:3px 10px">${UI.esc(selectedCategory)}</span>
+                  <span style="font-size:11.5px;color:var(--ink-subtle)">Fields adapt to category</span>
                 </div>
 
-                <div class="form-grid-2">
-                  <div><label class="field-label">Brand</label><input name="brand" class="figma-input" value="${UI.esc(sp.brand || '')}" placeholder="e.g. Samsung" /></div>
-                  <div><label class="field-label">Model</label><input name="model" class="figma-input" value="${UI.esc(sp.model || '')}" placeholder="e.g. Galaxy S24" /></div>
-                  <div><label class="field-label">RAM</label><input name="ram" class="figma-input" value="${UI.esc(sp.ram || '')}" placeholder="e.g. 8 GB" /></div>
-                  <div><label class="field-label">Storage</label><input name="storage" class="figma-input" value="${UI.esc(sp.storage || '')}" placeholder="e.g. 256 GB" /></div>
-                  <div><label class="field-label">Display</label><input name="display" class="figma-input" value="${UI.esc(sp.display || '')}" placeholder="e.g. 6.2-inch AMOLED" /></div>
-                  <div><label class="field-label">Battery</label><input name="battery" class="figma-input" value="${UI.esc(sp.battery || '')}" placeholder="e.g. 4,000 mAh" /></div>
-                  <div><label class="field-label">Color</label><input name="color" class="figma-input" value="${UI.esc(sp.color || '')}" placeholder="e.g. Phantom Black" /></div>
-                  <div><label class="field-label">Warranty</label><input name="warranty" class="figma-input" value="${UI.esc(sp.warranty || '')}" placeholder="e.g. 1 year" /></div>
-                </div>
+                <div id="ap-spec-fields" class="form-grid-2"></div>
               </div>
             </div>
           </div>
@@ -1956,8 +2187,47 @@
       </div>
     `;
 
+    function renderSpecFields(categoryName) {
+      const container = document.getElementById('ap-spec-fields');
+      const chip = document.getElementById('ap-spec-chip');
+      if (chip) chip.textContent = categoryName;
+      if (!container) return;
+
+      const template = resolveSpecTemplate(categoryName);
+      const renderedKeys = new Set(template.map((f) => f.key));
+      const extraExistingFields = Object.entries(sp)
+        .filter(([k, v]) => !renderedKeys.has(k) && String(v || '').trim() !== '')
+        .map(([k]) => ({ key: k, label: formatFallbackSpecLabel(k), placeholder: '' }));
+
+      const fields = template.concat(extraExistingFields);
+      container.innerHTML = fields
+        .map(
+          (f) => `
+          <div>
+            <label class="field-label" for="ap-spec-${UI.esc(f.key)}">${UI.esc(f.label)}</label>
+            <input
+              id="ap-spec-${UI.esc(f.key)}"
+              name="spec_${UI.esc(f.key)}"
+              data-spec-key="${UI.esc(f.key)}"
+              class="figma-input"
+              value="${UI.esc(specDraft[f.key] || '')}"
+              placeholder="${UI.esc(f.placeholder || '')}"
+            />
+          </div>`
+        )
+        .join('');
+
+      container.querySelectorAll('[data-spec-key]').forEach((input) => {
+        input.addEventListener('input', (ev) => {
+          specDraft[input.dataset.specKey] = ev.target.value;
+        });
+      });
+    }
+
+    renderSpecFields(selectedCategory);
+
     root.querySelector('#ap-category').addEventListener('change', (e) => {
-      document.getElementById('ap-spec-chip').textContent = e.target.value;
+      renderSpecFields(e.target.value);
     });
 
     root.querySelector('#ap-featured-toggle').addEventListener('click', (e) => {
@@ -2151,6 +2421,12 @@
       e.preventDefault();
       const form = e.target;
       const fd = new FormData(form);
+      const collectedSpecs = {};
+      form.querySelectorAll('[data-spec-key]').forEach((input) => {
+        const key = input.dataset.specKey;
+        const val = String(input.value || '').trim();
+        if (key && val) collectedSpecs[key] = val;
+      });
       const payload = {
         name: String(fd.get('name') || '').trim(),
         category: fd.get('category'),
@@ -2163,16 +2439,7 @@
         gallery: galleryImages.filter(Boolean),
         description: fd.get('description'),
         boxContents: fd.get('boxContents'),
-        specs: {
-          brand: fd.get('brand'),
-          model: fd.get('model'),
-          ram: fd.get('ram'),
-          storage: fd.get('storage'),
-          display: fd.get('display'),
-          battery: fd.get('battery'),
-          color: fd.get('color'),
-          warranty: fd.get('warranty'),
-        },
+        specs: collectedSpecs,
       };
 
       const check = V.validateProduct(payload);
@@ -2219,33 +2486,77 @@
     search: '',
     filter: 'All',
     inquiryFilter: 'All',
+    custSortKey: 'joined',
+    custSortDir: 'desc',
+    inqSortKey: 'date',
+    inqSortDir: 'desc',
+    custPage: 1,
+    inqPage: 1,
+    limit: 10,
+    searchTimer: null,
     cachedItems: [],
     cachedSummary: { totalCustomers: 0, newThisMonth: 0, repeatCustomers: 0 },
+    custPagination: { page: 1, limit: 10, total: 0, totalPages: 1 },
     cachedInquiries: [],
     cachedInquirySummary: { totalInquiries: 0, unreadCount: 0, resolvedCount: 0 },
+    inqPagination: { page: 1, limit: 10, total: 0, totalPages: 1 },
   };
 
-  /** Renders the Customers list page with email search, KPI cards, status filter pills, and Customer Inquiries. */
+  /** Renders the Customers & Inquiries page with server-side pagination, filtering, and sorting. */
   async function renderCustomers(root, skipFetch = false) {
     const UI = window.NIHAYA.ui;
     const { customers, inquiries } = window.NIHAYA.services;
 
     if (!skipFetch) {
-      root.innerHTML = UI.loadingStateHTML('Loading customers & inquiries...');
+      if (!root.querySelector('#cust-search-input')) {
+        root.innerHTML = UI.loadingStateHTML('Loading customers & inquiries...');
+      }
       try {
-        const [res, inqRes] = await Promise.all([customers.list(), inquiries.list()]);
+        const [res, inqRes] = await Promise.all([
+          customers.list({
+            page: uiState.custPage,
+            limit: uiState.limit,
+            q: uiState.search.trim(),
+            status: uiState.filter,
+            sort: uiState.custSortKey,
+            dir: uiState.custSortDir,
+          }),
+          inquiries.list({
+            page: uiState.inqPage,
+            limit: uiState.limit,
+            q: uiState.search.trim(),
+            status: uiState.inquiryFilter,
+            sort: uiState.inqSortKey,
+            dir: uiState.inqSortDir,
+          }),
+        ]);
         uiState.cachedItems = res.items || [];
         uiState.cachedSummary = res.summary || {
           totalCustomers: uiState.cachedItems.length,
-          newThisMonth: uiState.cachedItems.filter((c) => c.status === 'New').length,
+          newThisMonth: 0,
           repeatCustomers: uiState.cachedItems.filter((c) => c.orders >= 2).length,
         };
+        uiState.custPagination = res.pagination || {
+          page: 1,
+          limit: uiState.limit,
+          total: uiState.cachedItems.length,
+          totalPages: 1,
+        };
+        uiState.custPage = uiState.custPagination.page;
+
         uiState.cachedInquiries = inqRes.items || [];
         uiState.cachedInquirySummary = inqRes.summary || {
           totalInquiries: uiState.cachedInquiries.length,
           unreadCount: uiState.cachedInquiries.filter((i) => i.status === 'Unread').length,
           resolvedCount: uiState.cachedInquiries.filter((i) => i.status === 'Resolved').length,
         };
+        uiState.inqPagination = inqRes.pagination || {
+          page: 1,
+          limit: uiState.limit,
+          total: uiState.cachedInquiries.length,
+          totalPages: 1,
+        };
+        uiState.inqPage = uiState.inqPagination.page;
       } catch (err) {
         root.innerHTML = UI.errorStateHTML(err.message);
         root.querySelector('[data-retry-page]')?.addEventListener('click', () => renderCustomers(root));
@@ -2253,25 +2564,14 @@
       }
     }
 
-    const q = uiState.search.trim().toLowerCase();
-    const filtered = uiState.cachedItems.filter((c) => {
-      const matchQ = !q || c.email.toLowerCase().includes(q) || c.name.toLowerCase().includes(q);
-      const matchF = uiState.filter === 'All' || c.status === uiState.filter;
-      return matchQ && matchF;
-    });
-
-    const filteredInquiries = uiState.cachedInquiries.filter((inq) => {
-      const matchQ =
-        !q ||
-        inq.email.toLowerCase().includes(q) ||
-        inq.name.toLowerCase().includes(q) ||
-        inq.message.toLowerCase().includes(q);
-      const matchF = uiState.inquiryFilter === 'All' || inq.status === uiState.inquiryFilter;
-      return matchQ && matchF;
-    });
-
+    const filtered = uiState.cachedItems;
+    const filteredInquiries = uiState.cachedInquiries;
     const { totalCustomers, newThisMonth, repeatCustomers } = uiState.cachedSummary;
     const { unreadCount } = uiState.cachedInquirySummary;
+    const activeEl = document.activeElement;
+    const wasSearching = activeEl && activeEl.id === 'cust-search-input';
+    const selStart = wasSearching ? activeEl.selectionStart : null;
+    const selEnd = wasSearching ? activeEl.selectionEnd : null;
 
     root.innerHTML = `
       <div class="page-stack">
@@ -2283,7 +2583,7 @@
           <div class="hero-controls">
             <div class="hero-search">
               <i data-lucide="search"></i>
-              <input id="cust-search-input" type="text" value="${UI.esc(uiState.search)}" placeholder="Search by email" />
+              <input id="cust-search-input" type="text" value="${UI.esc(uiState.search)}" placeholder="Search customers or inquiries" />
             </div>
           </div>
         </section>
@@ -2308,10 +2608,10 @@
             <table class="figma-table">
               <thead>
                 <tr>
-                  <th>CUSTOMER</th>
-                  <th>EMAIL</th>
-                  <th>ORDERS</th>
-                  <th>TOTAL SPENT</th>
+                  <th class="sortable" data-csort="name">CUSTOMER ${UI.sortIndicator(uiState.custSortKey, uiState.custSortDir, 'name')}</th>
+                  <th class="sortable" data-csort="email">EMAIL ${UI.sortIndicator(uiState.custSortKey, uiState.custSortDir, 'email')}</th>
+                  <th class="sortable" data-csort="orders">ORDERS ${UI.sortIndicator(uiState.custSortKey, uiState.custSortDir, 'orders')}</th>
+                  <th class="sortable" data-csort="spent">TOTAL SPENT ${UI.sortIndicator(uiState.custSortKey, uiState.custSortDir, 'spent')}</th>
                   <th>STATUS</th>
                   <th class="text-right">ACTION</th>
                 </tr>
@@ -2319,7 +2619,7 @@
               <tbody>
                 ${
                   filtered.length === 0
-                    ? `<tr><td colspan="6">${UI.emptyStateHTML('No customers match your search', 'Try a different email or status filter.')}</td></tr>`
+                    ? `<tr><td colspan="6">${UI.emptyStateHTML('No customers match your search', 'Try a different search or status filter.')}</td></tr>`
                     : filtered
                         .map(
                           (c) => `
@@ -2344,6 +2644,7 @@
               </tbody>
             </table>
           </div>
+          ${UI.paginationHTML(Object.assign({}, uiState.custPagination, { attr: 'data-cust-page' }))}
         </section>
 
         <section class="card">
@@ -2360,11 +2661,11 @@
             <table class="figma-table">
               <thead>
                 <tr>
-                  <th>SENDER</th>
+                  <th class="sortable" data-iqsort="name">SENDER ${UI.sortIndicator(uiState.inqSortKey, uiState.inqSortDir, 'name')}</th>
                   <th>EMAIL</th>
                   <th>MESSAGE</th>
-                  <th>DATE</th>
-                  <th>STATUS</th>
+                  <th class="sortable" data-iqsort="date">DATE ${UI.sortIndicator(uiState.inqSortKey, uiState.inqSortDir, 'date')}</th>
+                  <th class="sortable" data-iqsort="status">STATUS ${UI.sortIndicator(uiState.inqSortKey, uiState.inqSortDir, 'status')}</th>
                   <th class="text-right">ACTION</th>
                 </tr>
               </thead>
@@ -2398,32 +2699,82 @@
               </tbody>
             </table>
           </div>
+          ${UI.paginationHTML(Object.assign({}, uiState.inqPagination, { attr: 'data-inq-page' }))}
         </section>
       </div>
     `;
 
-    root.querySelector('#cust-search-input').addEventListener('input', (e) => {
+    const searchInput = root.querySelector('#cust-search-input');
+    if (wasSearching && searchInput) {
+      searchInput.focus();
+      if (selStart !== null && selEnd !== null) searchInput.setSelectionRange(selStart, selEnd);
+    }
+
+    searchInput?.addEventListener('input', (e) => {
       uiState.search = e.target.value;
-      const pos = e.target.selectionStart;
-      renderCustomers(root, true);
-      const next = document.getElementById('cust-search-input');
-      if (next) {
-        next.focus();
-        next.setSelectionRange(pos, pos);
-      }
+      uiState.custPage = 1;
+      uiState.inqPage = 1;
+      clearTimeout(uiState.searchTimer);
+      uiState.searchTimer = setTimeout(() => renderCustomers(root, false), 220);
     });
 
     root.querySelectorAll('[data-cf]').forEach((b) =>
       b.addEventListener('click', () => {
         uiState.filter = b.dataset.cf;
-        renderCustomers(root, true);
+        uiState.custPage = 1;
+        renderCustomers(root, false);
       })
     );
 
     root.querySelectorAll('[data-iqf]').forEach((b) =>
       b.addEventListener('click', () => {
         uiState.inquiryFilter = b.dataset.iqf;
-        renderCustomers(root, true);
+        uiState.inqPage = 1;
+        renderCustomers(root, false);
+      })
+    );
+
+    root.querySelectorAll('[data-csort]').forEach((th) =>
+      th.addEventListener('click', () => {
+        const k = th.dataset.csort;
+        if (uiState.custSortKey === k) uiState.custSortDir = uiState.custSortDir === 'asc' ? 'desc' : 'asc';
+        else {
+          uiState.custSortKey = k;
+          uiState.custSortDir = k === 'orders' || k === 'spent' ? 'desc' : 'asc';
+        }
+        uiState.custPage = 1;
+        renderCustomers(root, false);
+      })
+    );
+
+    root.querySelectorAll('[data-iqsort]').forEach((th) =>
+      th.addEventListener('click', () => {
+        const k = th.dataset.iqsort;
+        if (uiState.inqSortKey === k) uiState.inqSortDir = uiState.inqSortDir === 'asc' ? 'desc' : 'asc';
+        else {
+          uiState.inqSortKey = k;
+          uiState.inqSortDir = k === 'date' ? 'desc' : 'asc';
+        }
+        uiState.inqPage = 1;
+        renderCustomers(root, false);
+      })
+    );
+
+    root.querySelectorAll('[data-cust-page]').forEach((btn) =>
+      btn.addEventListener('click', () => {
+        const nextPage = Number(btn.dataset.custPage);
+        if (!Number.isFinite(nextPage) || nextPage < 1 || nextPage === uiState.custPage) return;
+        uiState.custPage = nextPage;
+        renderCustomers(root, false);
+      })
+    );
+
+    root.querySelectorAll('[data-inq-page]').forEach((btn) =>
+      btn.addEventListener('click', () => {
+        const nextPage = Number(btn.dataset.inqPage);
+        if (!Number.isFinite(nextPage) || nextPage < 1 || nextPage === uiState.inqPage) return;
+        uiState.inqPage = nextPage;
+        renderCustomers(root, false);
       })
     );
 
@@ -2442,14 +2793,14 @@
   }
 
   /** Opens the Inquiry Details overlay with full message, status controls, reply link, and delete action. */
-  async function openInquiryModal(inq, root) {
+  async function openInquiryModal(inq, root, { autoMarkRead = true } = {}) {
     const UI = window.NIHAYA.ui;
     const { inquiries } = window.NIHAYA.services;
 
     let current = Object.assign({}, inq);
 
-    // Automatically mark Unread inquiries as Read when opened
-    if (current.status === 'Unread') {
+    // Automatically mark Unread inquiries as Read when first opened from the list (never when manually set to Unread)
+    if (autoMarkRead && current.status === 'Unread') {
       try {
         current = await inquiries.updateStatus(current.id, 'Read');
         const idx = uiState.cachedInquiries.findIndex((x) => x.id === current.id);
@@ -2463,14 +2814,22 @@
 
     const defaultSubject = `Re: Your inquiry to NIHAYA (#${current.id})`;
     const mailSubject = encodeURIComponent(defaultSubject);
+    const mailToAddr = encodeURIComponent(String(current.email || '').trim());
 
     UI.openModal({
       title: `Inquiry from ${current.name}`,
       size: 'figma-customer',
       bodyHTML: `
         <div class="figma-cust-modal">
-          <h2 class="figma-cust-name">${UI.esc(current.name)}</h2>
-          <p class="figma-cust-email">${UI.esc(current.email)} &middot; ${UI.esc(current.date)}</p>
+          <div class="figma-modal-head">
+            <div>
+              <h2 class="figma-cust-name">${UI.esc(current.name)}</h2>
+              <p class="figma-cust-email">${UI.esc(current.email)} &middot; ${UI.esc(current.date)}</p>
+            </div>
+            <button type="button" class="modal-close" data-modal-close aria-label="Close inquiry details">
+              <i data-lucide="x"></i>
+            </button>
+          </div>
 
           <div class="figma-cust-details">
             <div class="figma-cust-row">
@@ -2493,10 +2852,10 @@
             </select>
           </div>
 
-          <form id="inq-reply-form" style="display:none;margin-top:14px;padding:14px;border:1px solid var(--border,#dce7e0);border-radius:12px;background:var(--surface,#f8fbf9)">
+          <form id="inq-reply-form" novalidate style="display:none;margin-top:14px;padding:14px;border:1px solid var(--border,#dce7e0);border-radius:12px;background:var(--surface,#f8fbf9)">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px">
               <span class="figma-order-status-label" style="margin:0">REPLY TO ${UI.esc(current.email)}</span>
-              <a href="mailto:${UI.esc(current.email)}?subject=${mailSubject}" style="font-size:12px;color:var(--brand,#0f6b36);text-decoration:underline">Open Mail App</a>
+              <a href="mailto:${mailToAddr}?subject=${mailSubject}" style="font-size:12px;color:var(--primary,#0f6b36);text-decoration:underline">Open Mail App</a>
             </div>
             <div style="margin-bottom:10px">
               <label for="inq-reply-subject" style="display:block;font-size:12px;font-weight:600;color:var(--ink-muted);margin-bottom:4px">Subject</label>
@@ -2586,7 +2945,7 @@
           : `Reply logged in server console preview (SMTP not configured).`;
         UI.toast(modeNote);
         await renderCustomers(root, false);
-        openInquiryModal(result?.inquiry || current, root);
+        openInquiryModal(result?.inquiry || current, root, { autoMarkRead: false });
       } catch (err) {
         const errMsg = err?.message || 'Failed to send email reply.';
         showReplyError(errMsg);
@@ -2598,14 +2957,18 @@
       }
     });
 
-    document.getElementById('inq-status-select')?.addEventListener('change', async (e) => {
+    const statusSelect = document.getElementById('inq-status-select');
+    statusSelect?.addEventListener('change', async (e) => {
       const nextStatus = e.target.value;
+      statusSelect.disabled = true;
       try {
         const updated = await inquiries.updateStatus(current.id, nextStatus);
         UI.toast(`Inquiry #${current.id} marked as ${updated.status}.`);
         await renderCustomers(root, false);
-        openInquiryModal(updated, root);
+        openInquiryModal(updated, root, { autoMarkRead: false });
       } catch (err) {
+        statusSelect.value = current.status;
+        statusSelect.disabled = false;
         UI.toast(err.message || 'Failed to update inquiry status.', 'error');
       }
     });
@@ -3036,9 +3399,23 @@
   const uiState = {
     search: '',
     filter: 'All',
+    paymentFilter: 'All',
+    sortKey: 'date',
+    sortDir: 'desc',
+    page: 1,
+    limit: 10,
+    searchTimer: null,
     urlSearchApplied: false,
     cachedItems: [],
-    cachedSummary: { totalOrders: 0, processingCount: 0, deliveredCount: 0 },
+    cachedSummary: {
+      totalOrders: 0,
+      pendingCount: 0,
+      processingCount: 0,
+      deliveredCount: 0,
+      paidCount: 0,
+      paymentPendingCount: 0,
+    },
+    pagination: { page: 1, limit: 10, total: 0, totalPages: 1 },
   };
 
   /** Builds a readable item summary string from either `o.items` array or `o.item`. */
@@ -3052,27 +3429,52 @@
     return String(o?.item || 'No items');
   }
 
-  /** Renders the Orders page with order search, KPI cards, status filter pills, and order rows. */
+  /** Renders the Orders page with server-side pagination, sorting, order status & payment status filters. */
   async function renderOrders(root, skipFetch = false) {
     const UI = window.NIHAYA.ui;
     const { orders } = window.NIHAYA.services;
 
     if (!uiState.urlSearchApplied) {
-      const urlSearch = new URLSearchParams(window.location.search).get('search');
+      const params = new URLSearchParams(window.location.search);
+      const urlSearch = params.get('search');
+      const urlStatus = params.get('status');
+      const urlPay = params.get('paymentStatus');
       if (urlSearch) uiState.search = urlSearch;
+      if (urlStatus) uiState.filter = urlStatus;
+      if (urlPay) uiState.paymentFilter = urlPay;
       uiState.urlSearchApplied = true;
     }
 
     if (!skipFetch) {
-      root.innerHTML = UI.loadingStateHTML('Loading orders...');
+      if (!root.querySelector('#ord-search-input')) {
+        root.innerHTML = UI.loadingStateHTML('Loading orders...');
+      }
       try {
-        const res = await orders.list();
+        const res = await orders.list({
+          page: uiState.page,
+          limit: uiState.limit,
+          q: uiState.search.trim(),
+          status: uiState.filter,
+          paymentStatus: uiState.paymentFilter,
+          sort: uiState.sortKey,
+          dir: uiState.sortDir,
+        });
         uiState.cachedItems = res.items || [];
         uiState.cachedSummary = res.summary || {
           totalOrders: uiState.cachedItems.length,
+          pendingCount: uiState.cachedItems.filter((o) => o.status === 'Pending').length,
           processingCount: uiState.cachedItems.filter((o) => o.status === 'Processing').length,
           deliveredCount: uiState.cachedItems.filter((o) => o.status === 'Delivered').length,
+          paidCount: uiState.cachedItems.filter((o) => o.paymentStatus === 'Paid').length,
+          paymentPendingCount: uiState.cachedItems.filter((o) => o.paymentStatus !== 'Paid').length,
         };
+        uiState.pagination = res.pagination || {
+          page: 1,
+          limit: uiState.limit,
+          total: uiState.cachedItems.length,
+          totalPages: 1,
+        };
+        uiState.page = uiState.pagination.page;
       } catch (err) {
         root.innerHTML = UI.errorStateHTML(err.message);
         root.querySelector('[data-retry-page]')?.addEventListener('click', () => renderOrders(root));
@@ -3080,21 +3482,12 @@
       }
     }
 
-    const q = uiState.search.trim().toLowerCase();
-    const filtered = uiState.cachedItems.filter((o) => {
-      const itemText = formatOrderItemsSummary(o).toLowerCase();
-      const matchQ =
-        !q ||
-        String(o.id || '').toLowerCase().includes(q) ||
-        String(o.customerName || '').toLowerCase().includes(q) ||
-        String(o.fullCustomer || '').toLowerCase().includes(q) ||
-        String(o.email || '').toLowerCase().includes(q) ||
-        itemText.includes(q);
-      const matchF = uiState.filter === 'All' || o.status === uiState.filter;
-      return matchQ && matchF;
-    });
-
-    const { totalOrders, processingCount, deliveredCount } = uiState.cachedSummary;
+    const filtered = uiState.cachedItems;
+    const { totalOrders, processingCount, deliveredCount, paymentPendingCount, paidCount } = uiState.cachedSummary;
+    const activeEl = document.activeElement;
+    const wasSearching = activeEl && activeEl.id === 'ord-search-input';
+    const selStart = wasSearching ? activeEl.selectionStart : null;
+    const selEnd = wasSearching ? activeEl.selectionEnd : null;
 
     root.innerHTML = `
       <div class="page-stack">
@@ -3106,8 +3499,11 @@
           <div class="hero-controls">
             <div class="hero-search">
               <i data-lucide="search"></i>
-              <input id="ord-search-input" type="text" value="${UI.esc(uiState.search)}" placeholder="Search by order #" />
+              <input id="ord-search-input" type="text" value="${UI.esc(uiState.search)}" placeholder="Search order #, customer, email" />
             </div>
+            <button type="button" id="ord-export-csv-btn" class="btn-hero-outline">
+              <i data-lucide="download"></i> Export CSV
+            </button>
           </div>
         </section>
 
@@ -3118,12 +3514,29 @@
         </section>
 
         <section class="card">
-          <div class="card-head">
-            <span class="chip">Recent orders</span>
-            <div class="filter-pills">
-              ${['All', 'Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled']
-                .map((tab) => `<button type="button" class="filter-pill ${uiState.filter === tab ? 'active' : ''}" data-of="${tab}">${tab}</button>`)
-                .join('')}
+          <div class="filter-toolbar-stack">
+            <div class="card-head" style="margin-bottom:0">
+              <span class="chip">Recent orders</span>
+              <div class="filter-pills">
+                ${['All', 'Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled']
+                  .map((tab) => `<button type="button" class="filter-pill ${uiState.filter === tab ? 'active' : ''}" data-of="${tab}">${tab}</button>`)
+                  .join('')}
+              </div>
+            </div>
+            <div class="filter-row-sub">
+              <span class="filter-row-label">Payment:</span>
+              <div class="filter-pills">
+                ${[
+                  { value: 'All', label: 'All Payments' },
+                  { value: 'Payment Pending', label: `Payment Pending (${paymentPendingCount ?? 0})` },
+                  { value: 'Paid', label: `Paid (${paidCount ?? 0})` },
+                ]
+                  .map(
+                    (tab) =>
+                      `<button type="button" class="filter-pill ${uiState.paymentFilter === tab.value ? 'active' : ''}" data-opf="${tab.value}">${tab.label}</button>`
+                  )
+                  .join('')}
+              </div>
             </div>
           </div>
 
@@ -3131,20 +3544,20 @@
             <table class="figma-table">
               <thead>
                 <tr>
-                  <th>ORDER</th>
-                  <th>CUSTOMER</th>
+                  <th class="sortable" data-osort="id">ORDER ${UI.sortIndicator(uiState.sortKey, uiState.sortDir, 'id')}</th>
+                  <th class="sortable" data-osort="customer">CUSTOMER ${UI.sortIndicator(uiState.sortKey, uiState.sortDir, 'customer')}</th>
                   <th>ITEM</th>
-                  <th>TOTAL</th>
-                  <th>DATE</th>
-                  <th>PAYMENT</th>
-                  <th>STATUS</th>
+                  <th class="sortable" data-osort="total">TOTAL ${UI.sortIndicator(uiState.sortKey, uiState.sortDir, 'total')}</th>
+                  <th class="sortable" data-osort="date">DATE ${UI.sortIndicator(uiState.sortKey, uiState.sortDir, 'date')}</th>
+                  <th class="sortable" data-osort="payment">PAYMENT ${UI.sortIndicator(uiState.sortKey, uiState.sortDir, 'payment')}</th>
+                  <th class="sortable" data-osort="status">STATUS ${UI.sortIndicator(uiState.sortKey, uiState.sortDir, 'status')}</th>
                   <th class="text-right">ACTION</th>
                 </tr>
               </thead>
               <tbody>
                 ${
                   filtered.length === 0
-                    ? `<tr><td colspan="8">${UI.emptyStateHTML('No matching orders', 'Try adjusting your search or status filter.')}</td></tr>`
+                    ? `<tr><td colspan="8">${UI.emptyStateHTML('No matching orders', 'Try adjusting your search, order status, or payment filter.')}</td></tr>`
                     : filtered
                         .map((o) => {
                           const payStatus = o.paymentStatus === 'Paid' ? 'Paid' : 'Payment Pending';
@@ -3178,25 +3591,69 @@
               </tbody>
             </table>
           </div>
+          ${UI.paginationHTML(Object.assign({}, uiState.pagination, { attr: 'data-ord-page' }))}
         </section>
       </div>
     `;
 
-    root.querySelector('#ord-search-input').addEventListener('input', (e) => {
+    const searchInput = root.querySelector('#ord-search-input');
+    if (wasSearching && searchInput) {
+      searchInput.focus();
+      if (selStart !== null && selEnd !== null) searchInput.setSelectionRange(selStart, selEnd);
+    }
+
+    searchInput?.addEventListener('input', (e) => {
       uiState.search = e.target.value;
-      const pos = e.target.selectionStart;
-      renderOrders(root, true);
-      const next = document.getElementById('ord-search-input');
-      if (next) {
-        next.focus();
-        next.setSelectionRange(pos, pos);
-      }
+      uiState.page = 1;
+      clearTimeout(uiState.searchTimer);
+      uiState.searchTimer = setTimeout(() => renderOrders(root, false), 220);
+    });
+
+    root.querySelector('#ord-export-csv-btn')?.addEventListener('click', () => {
+      const url = orders.exportUrl({
+        q: uiState.search.trim(),
+        status: uiState.filter,
+        paymentStatus: uiState.paymentFilter,
+      });
+      window.location.href = url;
+      UI.toast('Exporting orders CSV...');
     });
 
     root.querySelectorAll('[data-of]').forEach((b) =>
       b.addEventListener('click', () => {
         uiState.filter = b.dataset.of;
-        renderOrders(root, true);
+        uiState.page = 1;
+        renderOrders(root, false);
+      })
+    );
+
+    root.querySelectorAll('[data-opf]').forEach((b) =>
+      b.addEventListener('click', () => {
+        uiState.paymentFilter = b.dataset.opf;
+        uiState.page = 1;
+        renderOrders(root, false);
+      })
+    );
+
+    root.querySelectorAll('[data-osort]').forEach((th) =>
+      th.addEventListener('click', () => {
+        const k = th.dataset.osort;
+        if (uiState.sortKey === k) uiState.sortDir = uiState.sortDir === 'asc' ? 'desc' : 'asc';
+        else {
+          uiState.sortKey = k;
+          uiState.sortDir = k === 'date' || k === 'total' ? 'desc' : 'asc';
+        }
+        uiState.page = 1;
+        renderOrders(root, false);
+      })
+    );
+
+    root.querySelectorAll('[data-ord-page]').forEach((btn) =>
+      btn.addEventListener('click', () => {
+        const nextPage = Number(btn.dataset.ordPage);
+        if (!Number.isFinite(nextPage) || nextPage < 1 || nextPage === uiState.page) return;
+        uiState.page = nextPage;
+        renderOrders(root, false);
       })
     );
 
@@ -3308,6 +3765,111 @@
       };
       const nextAction = nextStepMap[o.status] || { next: 'Shipped', label: 'Mark as Shipped' };
 
+      const isPickupOrder = String(o.deliveryMethod || '').toLowerCase().includes('pickup');
+
+      const printOrderSlip = (orderObj) => {
+        let sheet = document.getElementById('nihaya-print-sheet');
+        if (!sheet) {
+          sheet = document.createElement('div');
+          sheet.id = 'nihaya-print-sheet';
+          sheet.setAttribute('aria-hidden', 'true');
+          document.body.appendChild(sheet);
+        }
+        const slipItems =
+          Array.isArray(orderObj.items) && orderObj.items.length > 0
+            ? orderObj.items
+            : [{ name: orderObj.item || 'Order Item', qty: orderObj.qty || 1, price: subtotal }];
+        const slipShipping =
+          orderObj.shipping !== undefined ? Number(orderObj.shipping) : Number(orderObj.shippingFee || 0);
+        const slipSubtotal =
+          orderObj.subtotal !== undefined
+            ? Number(orderObj.subtotal)
+            : Math.max(0, Number(orderObj.total || 0) - slipShipping);
+        const slipPickup = String(orderObj.deliveryMethod || '').toLowerCase().includes('pickup');
+        const slipTracking = !slipPickup && orderObj.trackingNumber
+          ? `<p><strong>LBC Tracking #:</strong> ${UI.esc(orderObj.trackingNumber)}</p>`
+          : '';
+
+        sheet.innerHTML = `
+          <div class="print-sheet-header">
+            <div class="print-sheet-brand">
+              <h1>NIHAYA</h1>
+              <p>Cellphone and Accessories</p>
+              <p>Dolor Hotel Bldg., Vinzons Ave, Daet, Camarines Norte</p>
+            </div>
+            <div class="print-sheet-meta">
+              <p><strong>OFFICIAL RECEIPT &amp; PACKING SLIP</strong></p>
+              <p>Order #: <strong>#${UI.esc(orderObj.id)}</strong></p>
+              <p>Date: ${UI.esc(orderObj.date || new Date().toLocaleDateString('en-PH'))}</p>
+              <p>Status: ${UI.esc(orderObj.status || 'Pending')} &middot; ${UI.esc(orderObj.paymentStatus || 'Payment Pending')}</p>
+            </div>
+          </div>
+
+          <div class="print-sheet-grid">
+            <div class="print-sheet-box">
+              <h3>Customer Details</h3>
+              <p><strong>${UI.esc(orderObj.fullCustomer || orderObj.customerName || 'Customer')}</strong></p>
+              <p>Mobile: ${UI.esc(orderObj.phone || orderObj.mobile || 'Not provided')}</p>
+              <p>Email: ${UI.esc(orderObj.email || 'Not provided')}</p>
+            </div>
+            <div class="print-sheet-box">
+              <h3>${slipPickup ? 'Store Pickup Details' : 'LBC Delivery Details'}</h3>
+              <p><strong>${UI.esc(orderObj.deliveryMethod || 'Delivery (LBC)')}</strong></p>
+              <p>${UI.esc(orderObj.address || 'Not provided')}</p>
+              ${slipTracking}
+              ${orderObj.notes ? `<p>Notes: ${UI.esc(orderObj.notes)}</p>` : ''}
+            </div>
+          </div>
+
+          <table class="print-sheet-table">
+            <thead>
+              <tr>
+                <th>Item Description</th>
+                <th class="num">Qty</th>
+                <th class="num">Unit Price</th>
+                <th class="num">Line Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${slipItems
+                .map((it) => {
+                  const qty = Math.max(1, Number(it.qty ?? it.quantity) || 1);
+                  const unit = Number(it.price) || 0;
+                  return `
+                    <tr>
+                      <td>${UI.esc(it.name || 'Product')}</td>
+                      <td class="num">${qty}</td>
+                      <td class="num">${UI.formatPeso(unit)}</td>
+                      <td class="num">${UI.formatPeso(unit * qty)}</td>
+                    </tr>`;
+                })
+                .join('')}
+            </tbody>
+          </table>
+
+          <div class="print-sheet-totals">
+            <div class="print-sheet-totals-row">
+              <span>Subtotal</span>
+              <span>${UI.formatPeso(slipSubtotal)}</span>
+            </div>
+            <div class="print-sheet-totals-row">
+              <span>${slipPickup ? 'Store Pickup' : 'LBC Shipping Fee'}</span>
+              <span>${slipShipping === 0 ? 'Free' : UI.formatPeso(slipShipping)}</span>
+            </div>
+            <div class="print-sheet-totals-row grand">
+              <span>Grand Total</span>
+              <span>${UI.formatPeso(orderObj.total)}</span>
+            </div>
+          </div>
+
+          <div class="print-sheet-footer">
+            <span>Warranty: 3-Day Unit Replacement &middot; 1-Month Service Warranty</span>
+            <span>Printed ${UI.esc(new Date().toLocaleString('en-PH'))}</span>
+          </div>
+        `;
+        window.print();
+      };
+
       UI.openModal({
         title: `Order #${o.id}`,
         size: 'figma-order',
@@ -3337,7 +3899,7 @@
               </div>
               <div class="figma-cust-row">
                 <span class="figma-cust-label">Shipping fee</span>
-                <span class="figma-cust-val">${UI.formatPeso(shippingFee)}</span>
+                <span class="figma-cust-val">${shippingFee === 0 ? 'Free' : UI.formatPeso(shippingFee)}</span>
               </div>
               <div class="figma-cust-row">
                 <span class="figma-cust-label">Total</span>
@@ -3358,19 +3920,38 @@
                 <span class="figma-cust-val">${UI.esc(o.email || '')}</span>
               </div>
 
-              <div class="figma-order-section">DELIVERY</div>
+              <div class="figma-order-section">${isPickupOrder ? 'STORE PICKUP' : 'LBC DELIVERY'}</div>
               <div class="figma-cust-row">
                 <span class="figma-cust-label">Method</span>
                 <span class="figma-cust-val">${UI.esc(o.deliveryMethod || 'Delivery (LBC)')}</span>
               </div>
               <div class="figma-cust-row">
-                <span class="figma-cust-label">Address</span>
+                <span class="figma-cust-label">${isPickupOrder ? 'Pickup location' : 'Address'}</span>
                 <span class="figma-cust-val">${UI.esc(o.address || 'Not provided')}</span>
               </div>
               <div class="figma-cust-row">
                 <span class="figma-cust-label">Notes</span>
                 <span class="figma-cust-val">${UI.esc(o.notes || 'None')}</span>
               </div>
+              ${
+                !isPickupOrder
+                  ? `<div class="tracking-editor-card">
+                       <span class="figma-order-status-label" style="margin:0">LBC TRACKING NUMBER</span>
+                       <div class="tracking-form-row">
+                         <input
+                           id="figma-ord-tracking"
+                           type="text"
+                           maxlength="80"
+                           value="${UI.esc(o.trackingNumber || '')}"
+                           placeholder="e.g. LBC-1234-5678-9012"
+                           aria-label="LBC tracking number"
+                         />
+                         <button type="button" id="figma-ord-save-tracking" class="tracking-save-btn">Save</button>
+                       </div>
+                       <p class="tracking-hint">Included automatically in the customer&rsquo;s Shipped email &amp; order tracking page.</p>
+                     </div>`
+                  : ''
+              }
 
               <div class="figma-order-section">PAYMENT</div>
               <div class="figma-cust-row">
@@ -3424,6 +4005,9 @@
             </div>
 
             <div class="figma-cust-actions">
+              <button type="button" id="figma-ord-print-btn" class="btn-outline btn-print-slip">
+                <i data-lucide="printer"></i> Print Slip
+              </button>
               <button type="button" class="btn-outline" data-modal-close>Close</button>
               <button type="button" id="figma-ord-primary-btn" class="btn-solid">${nextAction.label}</button>
             </div>
@@ -3431,10 +4015,19 @@
         `,
       });
 
+      const readTrackingDraft = () => {
+        if (isPickupOrder) return {};
+        const trackingEl = document.getElementById('figma-ord-tracking');
+        return {
+          courier: 'LBC',
+          trackingNumber: trackingEl ? trackingEl.value.trim() : o.trackingNumber || '',
+        };
+      };
+
       const applyStatus = async (status, triggerBtn) => {
         if (triggerBtn) UI.setButtonBusy(triggerBtn, true, 'Updating...');
         try {
-          await orders.updateStatus(o.id, status);
+          await orders.updateStatus(o.id, status, readTrackingDraft());
           UI.toast(`Order #${o.id} updated to ${status}.`);
           window.NIHAYA.app.refreshCurrentPage(true);
           openOrderModal(o.id);
@@ -3443,6 +4036,34 @@
           if (triggerBtn) UI.setButtonBusy(triggerBtn, false);
         }
       };
+
+      document.getElementById('figma-ord-save-tracking')?.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const btn = e.currentTarget;
+        const draft = readTrackingDraft();
+        UI.setButtonBusy(btn, true, 'Saving...');
+        try {
+          const updated = await orders.updateTracking(o.id, draft);
+          o.courier = updated.courier;
+          o.trackingNumber = updated.trackingNumber;
+          UI.toast(
+            updated.trackingNumber
+              ? `Saved LBC tracking #${updated.trackingNumber}.`
+              : 'LBC tracking number cleared.'
+          );
+          window.NIHAYA.app.refreshCurrentPage(true);
+        } catch (err) {
+          UI.toast(err.message || 'Failed to save LBC tracking number.', 'error');
+        } finally {
+          UI.setButtonBusy(btn, false);
+        }
+      });
+
+      document.getElementById('figma-ord-print-btn')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const draft = readTrackingDraft();
+        printOrderSlip(Object.assign({}, o, draft));
+      });
 
       document.getElementById('figma-ord-pay-toggle')?.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -3625,6 +4246,95 @@
             <button type="submit" id="acct-payment-save-btn" class="btn-solid">Save QRPh settings</button>
           </div>
         </form>
+
+        <form id="acct-fulfillment-form" class="card page-stack" style="gap:16px" novalidate>
+          <div class="row-between" style="flex-wrap:wrap;gap:12px">
+            <div>
+              <span class="chip">Shipping &amp; Store Pickup</span>
+              <p style="margin:8px 0 0;font-size:13px;color:var(--ink-subtle)">
+                Configure your flat shipping fee and whether customers can choose free in-store pickup at checkout.
+              </p>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px">
+              <span style="font-size:13px;font-weight:600;color:var(--primary)">Enable Store Pickup (Free)</span>
+              <button
+                type="button"
+                id="acct-pickup-toggle"
+                class="toggle-switch ${paymentSettings?.pickupEnabled !== false ? 'on' : ''}"
+                role="switch"
+                aria-checked="${paymentSettings?.pickupEnabled !== false ? 'true' : 'false'}"
+                aria-label="Enable Store Pickup"
+              >
+                <span class="toggle-knob"></span>
+              </button>
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div>
+              <label class="field-label" for="acct-shipping-fee">Standard Shipping Fee (PHP) *</label>
+              <input
+                id="acct-shipping-fee"
+                name="shippingFee"
+                type="number"
+                min="0"
+                max="100000"
+                step="1"
+                class="figma-input"
+                value="${UI.esc(paymentSettings?.shippingFee ?? 250)}"
+                placeholder="250"
+              />
+            </div>
+            <div>
+              <label class="field-label" for="acct-delivery-label">Delivery Method Label *</label>
+              <input
+                id="acct-delivery-label"
+                name="deliveryLabel"
+                class="figma-input"
+                value="${UI.esc(paymentSettings?.deliveryLabel || 'Delivery (LBC)')}"
+                placeholder="e.g. Delivery (LBC)"
+              />
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div>
+              <label class="field-label" for="acct-pickup-label">Store Pickup Label *</label>
+              <input
+                id="acct-pickup-label"
+                name="pickupLabel"
+                class="figma-input"
+                value="${UI.esc(paymentSettings?.pickupLabel || 'Store Pickup (Daet)')}"
+                placeholder="e.g. Store Pickup (Daet)"
+              />
+            </div>
+            <div>
+              <label class="field-label" for="acct-pickup-hours">Pickup Hours</label>
+              <input
+                id="acct-pickup-hours"
+                name="pickupHours"
+                class="figma-input"
+                value="${UI.esc(paymentSettings?.pickupHours || 'Mon – Sun, 9:00 AM – 9:00 PM')}"
+                placeholder="e.g. Mon – Sun, 9:00 AM – 9:00 PM"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label class="field-label" for="acct-pickup-address">Pickup Store Address *</label>
+            <input
+              id="acct-pickup-address"
+              name="pickupAddress"
+              class="figma-input"
+              value="${UI.esc(paymentSettings?.pickupAddress || 'Dolor Hotel Bldg., Vinzons Ave, Daet, Camarines Norte')}"
+              placeholder="Dolor Hotel Bldg., Vinzons Ave, Daet, Camarines Norte"
+            />
+          </div>
+
+          <div style="display:flex;justify-content:flex-end;gap:10px;padding-top:6px">
+            <button type="submit" id="acct-fulfillment-save-btn" class="btn-solid">Save shipping &amp; pickup</button>
+          </div>
+        </form>
       </div>
     `;
 
@@ -3801,6 +4511,46 @@
         UI.toast('QRPh payment settings saved.');
       } catch (err) {
         UI.toast(err.message || 'Failed to save QRPh settings.', 'error');
+      } finally {
+        UI.setButtonBusy(btn, false);
+      }
+    });
+
+    let pickupEnabled = paymentSettings?.pickupEnabled !== false;
+    const pickupToggleBtn = root.querySelector('#acct-pickup-toggle');
+    pickupToggleBtn?.addEventListener('click', () => {
+      pickupEnabled = !pickupEnabled;
+      pickupToggleBtn.classList.toggle('on', pickupEnabled);
+      pickupToggleBtn.setAttribute('aria-checked', String(pickupEnabled));
+    });
+
+    root.querySelector('#acct-fulfillment-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const form = e.target;
+      const fd = new FormData(form);
+      const payload = {
+        shippingFee: fd.get('shippingFee') === '' ? '' : Number(fd.get('shippingFee')),
+        deliveryLabel: String(fd.get('deliveryLabel') || '').trim(),
+        pickupEnabled,
+        pickupLabel: String(fd.get('pickupLabel') || '').trim(),
+        pickupAddress: String(fd.get('pickupAddress') || '').trim(),
+        pickupHours: String(fd.get('pickupHours') || '').trim(),
+      };
+
+      const check = V.validateFulfillmentSettings(payload);
+      if (!check.valid) {
+        V.showFormErrors(form, check.errors);
+        return;
+      }
+      V.clearFormErrors(form);
+
+      const btn = document.getElementById('acct-fulfillment-save-btn');
+      UI.setButtonBusy(btn, true, 'Saving...');
+      try {
+        await account.updatePaymentSettings(payload);
+        UI.toast('Shipping & store pickup settings saved.');
+      } catch (err) {
+        UI.toast(err.message || 'Failed to save shipping & pickup settings.', 'error');
       } finally {
         UI.setButtonBusy(btn, false);
       }
@@ -4056,8 +4806,36 @@
       mobileMenuBtn?.setAttribute('aria-expanded', 'false');
     }
 
-    /** Syncs topbar admin profile name, role, and uploaded profile photo from the authenticated admin account. */
+    /** Updates sidebar unread inquiry & pending order notification badges from /api/notifications/counts. */
+    async function syncSidebarBadges() {
+      try {
+        const counts = await services.notifications.getCounts();
+        const setBadge = (key, count, singularLabel) => {
+          const el = document.querySelector(`[data-badge="${key}"]`);
+          if (!el) return;
+          const n = Math.max(0, Number(count) || 0);
+          if (n > 0) {
+            el.textContent = n > 99 ? '99+' : String(n);
+            el.title = `${n} ${singularLabel}${n === 1 ? '' : 's'}`;
+            el.setAttribute('aria-label', el.title);
+            el.classList.remove('hidden');
+          } else {
+            el.textContent = '';
+            el.removeAttribute('title');
+            el.removeAttribute('aria-label');
+            el.classList.add('hidden');
+          }
+        };
+        setBadge('customers', counts?.unreadInquiries, 'unread inquiry');
+        setBadge('orders', counts?.pendingOrders, 'pending order');
+      } catch {
+        // fail silently so navigation remains uninterrupted
+      }
+    }
+
+    /** Syncs topbar admin profile name, role, uploaded profile photo, and sidebar notification badges. */
     async function syncShell() {
+      syncSidebarBadges();
       try {
         const user = auth.getUser() || (await services.account.getProfile());
         if (!user) return;
@@ -4084,6 +4862,17 @@
       }
     }
 
+    const PAGE_TITLES = {
+      dashboard: 'Dashboard',
+      products: 'Products',
+      'products-all': 'All Products',
+      'add-product': 'Product Editor',
+      customers: 'Customers',
+      marketing: 'Marketing',
+      orders: 'Orders',
+      account: 'My Account',
+    };
+
     function resolvePageKey() {
       const bodyPage = document.body?.dataset?.page || 'dashboard';
       const params = new URLSearchParams(window.location.search);
@@ -4101,11 +4890,17 @@
         link.classList.toggle('active', link.dataset.page === activeNav);
       });
 
+      const titleEl = document.querySelector('.topbar-title');
+      if (titleEl && PAGE_TITLES[key]) {
+        titleEl.textContent = PAGE_TITLES[key];
+      }
+
       const renderer = pages[key] || pages.dashboard;
       if (typeof renderer === 'function') {
         renderer(pageRoot);
       }
       if (!skipShellSync) syncShell();
+      else syncSidebarBadges();
       UI.refreshIcons();
     }
 
@@ -4165,6 +4960,7 @@
     window.NIHAYA.app = {
       refreshCurrentPage,
       syncShell,
+      refreshBadges: syncSidebarBadges,
     };
 
     refreshCurrentPage();

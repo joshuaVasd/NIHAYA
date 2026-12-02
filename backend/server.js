@@ -373,11 +373,42 @@ function cleanEmail(value, { required = true } = {}) {
 
 function cleanSpecs(rawSpecs) {
   if (!rawSpecs || typeof rawSpecs !== 'object' || Array.isArray(rawSpecs)) return {};
-  const allowedKeys = ['brand', 'model', 'ram', 'storage', 'display', 'battery', 'color', 'warranty'];
+  const allowedKeys = [
+    'brand',
+    'model',
+    'ram',
+    'storage',
+    'display',
+    'battery',
+    'camera',
+    'processor',
+    'graphics',
+    'os',
+    'driver',
+    'anc',
+    'connectivity',
+    'batteryLife',
+    'chargingPort',
+    'waterResistance',
+    'wattage',
+    'ports',
+    'protocol',
+    'cableIncluded',
+    'compatibility',
+    'capacity',
+    'outputWattage',
+    'inputPort',
+    'weight',
+    'material',
+    'dimensions',
+    'color',
+    'warranty',
+  ];
   const sanitized = {};
   for (const key of allowedKeys) {
-    if (rawSpecs[key] !== undefined) {
-      sanitized[key] = cleanText(rawSpecs[key], 120, `Specification "${key}"`);
+    if (rawSpecs[key] !== undefined && rawSpecs[key] !== null) {
+      const val = cleanText(rawSpecs[key], 120, `Specification "${key}"`);
+      if (val) sanitized[key] = val;
     }
   }
   return sanitized;
@@ -630,6 +661,49 @@ function queryPublicProducts(searchParams) {
   }
 
   return items;
+}
+
+/** Parses and clamps `page` and `limit` query parameters for admin pagination. */
+function parsePagination(searchParams, { defaultLimit = 10, maxLimit = 100 } = {}) {
+  const hasExplicit = searchParams.has('page') || searchParams.has('limit');
+  const rawPage = Number(searchParams.get('page'));
+  const rawLimit = Number(searchParams.get('limit'));
+  const page = Number.isFinite(rawPage) && rawPage >= 1 ? Math.floor(rawPage) : 1;
+  const limit =
+    Number.isFinite(rawLimit) && rawLimit >= 1
+      ? Math.min(maxLimit, Math.floor(rawLimit))
+      : defaultLimit;
+  return { hasExplicit, page, limit, offset: (page - 1) * limit };
+}
+
+/** Escapes a single CSV cell safely and neutralizes spreadsheet formula injection. */
+function csvEscapeCell(value) {
+  let str = String(value ?? '').replace(/\r?\n/g, ' ');
+  if (/^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
+  if (/[",]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+function sendCsv(req, res, filename, headers, rows) {
+  const lines = [
+    headers.map(csvEscapeCell).join(','),
+    ...rows.map((row) => row.map(csvEscapeCell).join(',')),
+  ];
+  const csvBody = '\uFEFF' + lines.join('\r\n') + '\r\n';
+  const safeName = String(filename || 'export.csv').replace(/[^a-z0-9._-]/gi, '_');
+  res.writeHead(
+    200,
+    Object.assign(buildSecurityHeaders(req, { isApi: true }), {
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': `attachment; filename="${safeName}"`,
+      'Cache-Control': 'no-store',
+    })
+  );
+  res.end(csvBody);
 }
 
 /* =========================================================
@@ -1118,7 +1192,18 @@ async function handleApiRequest(req, res, parsedUrl) {
         }
       }
 
-      // Strictly allowlist & validate customer fields (ignore any client-sent price/total/status/paymentStatus)
+      // Load live fulfillment & shipping settings from SQLite (server-authoritative)
+      const storeSettings = serializePaymentSettings(
+        db.prepare('SELECT * FROM payment_settings WHERE id = 1').get()
+      ) || {
+        shippingFee: 250,
+        deliveryLabel: 'Delivery (LBC)',
+        pickupEnabled: true,
+        pickupLabel: 'Store Pickup (Daet)',
+        pickupAddress: 'Dolor Hotel Bldg., Vinzons Ave, Daet, Camarines Norte',
+      };
+
+      // Strictly allowlist & validate customer fields (ignore any client-sent price/total/status/paymentStatus/shipping)
       const customerName = cleanText(body.fullName ?? body.customerName, 120, 'Full name', {
         required: true,
         minLen: 2,
@@ -1128,10 +1213,22 @@ async function handleApiRequest(req, res, parsedUrl) {
       if (!PHONE_RE.test(phone)) {
         throw new HttpError(400, 'Please enter a valid mobile number.');
       }
-      const address = cleanText(body.deliveryAddress ?? body.address, 400, 'Delivery address', {
-        required: true,
-        minLen: 5,
+
+      const rawDelivery = String(body.deliveryMethod || 'delivery').trim().toLowerCase();
+      const isPickup = rawDelivery === 'pickup' || rawDelivery === 'store_pickup' || rawDelivery.includes('pickup');
+      if (isPickup && !storeSettings.pickupEnabled) {
+        throw new HttpError(400, 'Store pickup is currently unavailable. Please select delivery.');
+      }
+
+      const deliveryMethod = isPickup ? storeSettings.pickupLabel : storeSettings.deliveryLabel;
+      const rawAddress = cleanText(body.deliveryAddress ?? body.address, 400, 'Delivery address', {
+        required: !isPickup,
+        minLen: isPickup ? 0 : 5,
       });
+      const address = isPickup
+        ? rawAddress || `Store Pickup — ${storeSettings.pickupAddress}`
+        : rawAddress;
+
       const notes = cleanText(body.notes, 500, 'Order notes');
       const rawMethod = cleanText(body.paymentMethod || 'QRPh', 30, 'Payment method', { required: true });
       if (!ALLOWED_PAYMENT_METHODS.has(rawMethod)) {
@@ -1217,7 +1314,7 @@ async function handleApiRequest(req, res, parsedUrl) {
           });
         }
 
-        const shipping = 250;
+        const shipping = isPickup ? 0 : Math.max(0, Number(storeSettings.shippingFee) || 0);
         const total = subtotal + shipping;
         const orderId = `NHY-${Date.now().toString().slice(-6)}${crypto.randomInt(10, 99)}`;
         const trackingToken = crypto.randomBytes(24).toString('hex');
@@ -1226,9 +1323,9 @@ async function handleApiRequest(req, res, parsedUrl) {
         db.prepare(
           `INSERT INTO orders (
              id, tracking_token, idempotency_key, customer_name, email, phone, address,
-             payment_method, payment_status, payment_verified_at, status, items_json,
+             delivery_method, payment_method, payment_status, payment_verified_at, status, items_json,
              subtotal, shipping, total, proof_of_payment, notes, created_at, updated_at
-           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Payment Pending', NULL, 'Pending', ?, ?, ?, ?, ?, ?, ?, ?)`
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Payment Pending', NULL, 'Pending', ?, ?, ?, ?, ?, ?, ?, ?)`
         ).run(
           orderId,
           trackingToken,
@@ -1237,6 +1334,7 @@ async function handleApiRequest(req, res, parsedUrl) {
           email,
           phone,
           address,
+          deliveryMethod,
           paymentMethod,
           JSON.stringify(verifiedItems),
           subtotal,
@@ -1250,12 +1348,13 @@ async function handleApiRequest(req, res, parsedUrl) {
 
         const existingCust = db.prepare('SELECT * FROM customers WHERE LOWER(email) = LOWER(?)').get(email);
         if (existingCust) {
+          const nextCustAddress = isPickup && existingCust.address ? existingCust.address : address;
           db.prepare(
             `UPDATE customers
              SET name = ?, phone = ?, address = ?, orders_count = orders_count + 1,
                  total_spent = total_spent + ?, status = 'Active', updated_at = ?
              WHERE id = ?`
-          ).run(customerName, phone, address, total, now, existingCust.id);
+          ).run(customerName, phone, nextCustAddress, total, now, existingCust.id);
         } else {
           const custId = `CUS-${Date.now().toString().slice(-6)}${crypto.randomInt(10, 99)}`;
           db.prepare(
@@ -1406,6 +1505,34 @@ async function handleApiRequest(req, res, parsedUrl) {
       });
     }
 
+    // --- Sidebar Notification Counts (Unread Inquiries, Pending Orders, Pending Payments, Low Stock) ---
+    if (method === 'GET' && pathname === '/api/notifications/counts') {
+      const auth = requireAdmin(req, res);
+      if (!auth) return;
+
+      const unreadInquiries =
+        Number(db.prepare("SELECT COUNT(*) AS count FROM inquiries WHERE status = 'Unread'").get()?.count) || 0;
+      const pendingOrders =
+        Number(db.prepare("SELECT COUNT(*) AS count FROM orders WHERE status = 'Pending'").get()?.count) || 0;
+      const pendingPayments =
+        Number(
+          db
+            .prepare(
+              "SELECT COUNT(*) AS count FROM orders WHERE status != 'Cancelled' AND payment_status != 'Paid'"
+            )
+            .get()?.count
+        ) || 0;
+      const lowStock =
+        Number(db.prepare('SELECT COUNT(*) AS count FROM products WHERE stock > 0 AND stock <= 9').get()?.count) || 0;
+
+      return sendJson(req, res, 200, {
+        unreadInquiries,
+        pendingOrders,
+        pendingPayments,
+        lowStock,
+      });
+    }
+
     // --- Admin Account Profile & Password (role/roleCode strictly non-editable to prevent privilege escalation) ---
     if (pathname === '/api/account/profile') {
       if (method === 'GET') {
@@ -1514,13 +1641,60 @@ async function handleApiRequest(req, res, parsedUrl) {
             ? persistUploadedFile(body.qrImage, 'qrph')
             : existing.qr_image;
 
+        const shippingFee =
+          body.shippingFee !== undefined ? Number(body.shippingFee) : Number(existing.shipping_fee ?? 250);
+        if (!Number.isFinite(shippingFee) || shippingFee < 0 || shippingFee > 100000) {
+          throw new HttpError(400, 'Shipping fee must be a valid amount between 0 and 100,000.');
+        }
+
+        const deliveryLabel = cleanText(
+          body.deliveryLabel ?? existing.delivery_label ?? 'Delivery (LBC)',
+          80,
+          'Delivery label',
+          { required: true, minLen: 2 }
+        );
+        const pickupEnabled =
+          body.pickupEnabled !== undefined ? (body.pickupEnabled ? 1 : 0) : existing.pickup_enabled ?? 1;
+        const pickupLabel = cleanText(
+          body.pickupLabel ?? existing.pickup_label ?? 'Store Pickup (Daet)',
+          80,
+          'Store pickup label',
+          { required: true, minLen: 2 }
+        );
+        const pickupAddress = cleanText(
+          body.pickupAddress ?? existing.pickup_address ?? 'Dolor Hotel Bldg., Vinzons Ave, Daet, Camarines Norte',
+          240,
+          'Pickup store address',
+          { required: true, minLen: 5 }
+        );
+        const pickupHours = cleanText(
+          body.pickupHours ?? existing.pickup_hours ?? 'Mon – Sun, 9:00 AM – 9:00 PM',
+          120,
+          'Pickup hours'
+        );
+
         const now = new Date().toISOString();
         db.prepare(
           `UPDATE payment_settings
            SET method_label = ?, account_name = ?, account_number = ?, bank_or_wallet = ?,
-               qr_image = ?, instructions = ?, updated_at = ?
+               qr_image = ?, instructions = ?, shipping_fee = ?, delivery_label = ?,
+               pickup_enabled = ?, pickup_label = ?, pickup_address = ?, pickup_hours = ?, updated_at = ?
            WHERE id = 1`
-        ).run(methodLabel, accountName, accountNumber, bankOrWallet, qrImage, instructions, now);
+        ).run(
+          methodLabel,
+          accountName,
+          accountNumber,
+          bankOrWallet,
+          qrImage,
+          instructions,
+          shippingFee,
+          deliveryLabel,
+          pickupEnabled,
+          pickupLabel,
+          pickupAddress,
+          pickupHours,
+          now
+        );
 
         const updated = db.prepare('SELECT * FROM payment_settings WHERE id = 1').get();
         return sendJson(req, res, 200, serializePaymentSettings(updated));
@@ -1630,8 +1804,97 @@ async function handleApiRequest(req, res, parsedUrl) {
       if (method === 'GET') {
         const auth = requireAdmin(req, res);
         if (!auth) return;
-        const rows = db.prepare('SELECT * FROM products ORDER BY datetime(created_at) DESC').all();
-        return sendJson(req, res, 200, rows.map(serializeProduct));
+
+        const sp = parsedUrl.searchParams;
+        const paged = parsePagination(sp, { defaultLimit: 10 });
+        const q = (sp.get('q') || sp.get('search') || '').trim().toLowerCase().slice(0, 120);
+        const category = (sp.get('category') || '').trim();
+        const filter = (sp.get('filter') || '').trim();
+        const sortParam = (sp.get('sort') || 'created_at').trim().toLowerCase();
+        const dir = String(sp.get('dir') || 'desc').trim().toLowerCase() === 'asc' ? 'ASC' : 'DESC';
+
+        const wantsPaginated =
+          paged.hasExplicit ||
+          Boolean(q) ||
+          Boolean(category && category !== 'All') ||
+          Boolean(filter && filter !== 'All') ||
+          sp.has('sort') ||
+          sp.has('dir');
+
+        if (!wantsPaginated) {
+          const rows = db.prepare('SELECT * FROM products ORDER BY datetime(created_at) DESC').all();
+          return sendJson(req, res, 200, rows.map(serializeProduct));
+        }
+
+        const where = [];
+        const params = [];
+        if (q) {
+          const like = `%${q}%`;
+          where.push('(LOWER(name) LIKE ? OR LOWER(category) LIKE ? OR LOWER(brand) LIKE ?)');
+          params.push(like, like, like);
+        }
+        if (category && category !== 'All') {
+          where.push('category = ?');
+          params.push(category);
+        }
+        if (filter && filter !== 'All') {
+          if (filter === 'Published') {
+            where.push("visibility_status = 'Published' AND show_on_website = 1 AND stock > 0");
+          } else if (filter === 'Hidden') {
+            where.push("(visibility_status = 'Hidden' OR show_on_website = 0)");
+          } else if (filter === 'Out of Stock' || filter === 'Out of stock') {
+            where.push("(visibility_status = 'Out of Stock' OR stock <= 0)");
+          } else if (filter === 'Low stock') {
+            where.push('stock > 0 AND stock <= 9');
+          }
+        }
+
+        const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+        const sortColumnMap = {
+          name: 'LOWER(name)',
+          price: 'price',
+          stock: 'stock',
+          sales: 'sales',
+          category: 'LOWER(category)',
+          created_at: 'datetime(created_at)',
+        };
+        const orderCol = sortColumnMap[sortParam] || 'datetime(created_at)';
+        const total = Number(db.prepare(`SELECT COUNT(*) AS count FROM products ${whereSql}`).get(...params)?.count) || 0;
+        const totalPages = Math.max(1, Math.ceil(total / paged.limit));
+        const safePage = Math.min(paged.page, totalPages);
+        const offset = (safePage - 1) * paged.limit;
+
+        const rows = db
+          .prepare(`SELECT * FROM products ${whereSql} ORDER BY ${orderCol} ${dir}, datetime(created_at) DESC LIMIT ? OFFSET ?`)
+          .all(...params, paged.limit, offset)
+          .map(serializeProduct);
+
+        const summaryRow = db
+          .prepare(
+            `SELECT
+               COUNT(*) AS totalProducts,
+               SUM(CASE WHEN visibility_status = 'Published' AND show_on_website = 1 AND stock > 0 THEN 1 ELSE 0 END) AS publishedCount,
+               SUM(CASE WHEN visibility_status = 'Hidden' OR show_on_website = 0 THEN 1 ELSE 0 END) AS hiddenCount,
+               SUM(CASE WHEN stock > 0 AND stock <= 9 THEN 1 ELSE 0 END) AS lowStockCount
+             FROM products`
+          )
+          .get();
+
+        return sendJson(req, res, 200, {
+          items: rows,
+          summary: {
+            totalProducts: Number(summaryRow?.totalProducts) || 0,
+            publishedCount: Number(summaryRow?.publishedCount) || 0,
+            hiddenCount: Number(summaryRow?.hiddenCount) || 0,
+            lowStockCount: Number(summaryRow?.lowStockCount) || 0,
+          },
+          pagination: {
+            page: safePage,
+            limit: paged.limit,
+            total,
+            totalPages,
+          },
+        });
       }
 
       if (method === 'POST') {
@@ -1699,6 +1962,58 @@ async function handleApiRequest(req, res, parsedUrl) {
 
         return sendJson(req, res, 201, serializeProduct(db.prepare('SELECT * FROM products WHERE id = ?').get(id)));
       }
+    }
+
+    if (method === 'GET' && pathname === '/api/products/export') {
+      const auth = requireAdmin(req, res);
+      if (!auth) return;
+
+      const sp = parsedUrl.searchParams;
+      const q = (sp.get('q') || sp.get('search') || '').trim().toLowerCase().slice(0, 120);
+      const category = (sp.get('category') || '').trim();
+      const filter = (sp.get('filter') || '').trim();
+
+      const where = [];
+      const params = [];
+      if (q) {
+        const like = `%${q}%`;
+        where.push('(LOWER(name) LIKE ? OR LOWER(category) LIKE ? OR LOWER(brand) LIKE ?)');
+        params.push(like, like, like);
+      }
+      if (category && category !== 'All') {
+        where.push('category = ?');
+        params.push(category);
+      }
+      if (filter && filter !== 'All') {
+        if (filter === 'Published') where.push("visibility_status = 'Published' AND show_on_website = 1 AND stock > 0");
+        else if (filter === 'Hidden') where.push("(visibility_status = 'Hidden' OR show_on_website = 0)");
+        else if (filter === 'Out of Stock' || filter === 'Out of stock') where.push("(visibility_status = 'Out of Stock' OR stock <= 0)");
+        else if (filter === 'Low stock') where.push('stock > 0 AND stock <= 9');
+      }
+      const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+      const rows = db
+        .prepare(`SELECT * FROM products ${whereSql} ORDER BY LOWER(name) ASC`)
+        .all(...params)
+        .map(serializeProduct);
+
+      return sendCsv(
+        req,
+        res,
+        `nihaya-inventory-${getLocalDateKey()}.csv`,
+        ['Product ID', 'Name', 'Category', 'Brand', 'Price (PHP)', 'Stock', 'Sales', 'Visibility', 'Featured', 'Updated At'],
+        rows.map((p) => [
+          p.id,
+          p.name,
+          p.category,
+          p.brand,
+          p.price,
+          p.stock,
+          p.sales,
+          p.visibilityStatus,
+          p.featured ? 'Yes' : 'No',
+          p.updatedAt,
+        ])
+      );
     }
 
     const prodVisMatch = pathname.match(/^\/api\/products\/([^/]+)\/visibility$/);
@@ -1837,19 +2152,186 @@ async function handleApiRequest(req, res, parsedUrl) {
       const auth = requireAdmin(req, res);
       if (!auth) return;
 
-      const items = db
-        .prepare('SELECT * FROM orders ORDER BY datetime(created_at) DESC')
-        .all()
-        .map(serializeOrder);
+      const sp = parsedUrl.searchParams;
+      const paged = parsePagination(sp, { defaultLimit: 10 });
+      const q = (sp.get('q') || sp.get('search') || '').trim().toLowerCase().slice(0, 120);
+      const status = (sp.get('status') || '').trim();
+      const paymentStatus = (sp.get('paymentStatus') || '').trim();
+      const sortParam = (sp.get('sort') || 'date').trim().toLowerCase();
+      const dir = String(sp.get('dir') || 'desc').trim().toLowerCase() === 'asc' ? 'ASC' : 'DESC';
+
+      const where = [];
+      const params = [];
+      if (q) {
+        const like = `%${q}%`;
+        where.push(
+          '(LOWER(id) LIKE ? OR LOWER(customer_name) LIKE ? OR LOWER(email) LIKE ? OR LOWER(items_json) LIKE ?)'
+        );
+        params.push(like, like, like, like);
+      }
+      if (status && status !== 'All' && ALLOWED_ORDER_STATUSES.has(status)) {
+        where.push('status = ?');
+        params.push(status);
+      }
+      if (paymentStatus && paymentStatus !== 'All' && ALLOWED_PAYMENT_STATUSES.has(paymentStatus)) {
+        where.push('payment_status = ?');
+        params.push(paymentStatus);
+      }
+
+      const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+      const sortColumnMap = {
+        id: 'LOWER(id)',
+        customer: 'LOWER(customer_name)',
+        total: 'total',
+        status: 'status',
+        payment: 'payment_status',
+        date: 'datetime(created_at)',
+      };
+      const orderCol = sortColumnMap[sortParam] || 'datetime(created_at)';
+
+      const total = Number(db.prepare(`SELECT COUNT(*) AS count FROM orders ${whereSql}`).get(...params)?.count) || 0;
+      const totalPages = Math.max(1, Math.ceil(total / paged.limit));
+      const safePage = Math.min(paged.page, totalPages);
+      const offset = (safePage - 1) * paged.limit;
+
+      const querySql = paged.hasExplicit
+        ? `SELECT * FROM orders ${whereSql} ORDER BY ${orderCol} ${dir}, datetime(created_at) DESC LIMIT ? OFFSET ?`
+        : `SELECT * FROM orders ${whereSql} ORDER BY ${orderCol} ${dir}, datetime(created_at) DESC`;
+      const queryParams = paged.hasExplicit ? [...params, paged.limit, offset] : params;
+      const items = db.prepare(querySql).all(...queryParams).map(serializeOrder);
+
+      const summaryRow = db
+        .prepare(
+          `SELECT
+             COUNT(*) AS totalOrders,
+             SUM(CASE WHEN status = 'Pending' THEN 1 ELSE 0 END) AS pendingCount,
+             SUM(CASE WHEN status = 'Processing' THEN 1 ELSE 0 END) AS processingCount,
+             SUM(CASE WHEN status = 'Delivered' THEN 1 ELSE 0 END) AS deliveredCount,
+             SUM(CASE WHEN payment_status = 'Paid' THEN 1 ELSE 0 END) AS paidCount,
+             SUM(CASE WHEN payment_status = 'Payment Pending' AND status != 'Cancelled' THEN 1 ELSE 0 END) AS paymentPendingCount
+           FROM orders`
+        )
+        .get();
 
       return sendJson(req, res, 200, {
         items,
         summary: {
-          totalOrders: items.length,
-          processingCount: items.filter((o) => o.status === 'Processing').length,
-          deliveredCount: items.filter((o) => o.status === 'Delivered').length,
+          totalOrders: Number(summaryRow?.totalOrders) || 0,
+          pendingCount: Number(summaryRow?.pendingCount) || 0,
+          processingCount: Number(summaryRow?.processingCount) || 0,
+          deliveredCount: Number(summaryRow?.deliveredCount) || 0,
+          paidCount: Number(summaryRow?.paidCount) || 0,
+          paymentPendingCount: Number(summaryRow?.paymentPendingCount) || 0,
+        },
+        pagination: {
+          page: paged.hasExplicit ? safePage : 1,
+          limit: paged.hasExplicit ? paged.limit : Math.max(items.length, 1),
+          total,
+          totalPages: paged.hasExplicit ? totalPages : 1,
         },
       });
+    }
+
+    if (method === 'GET' && pathname === '/api/orders/export') {
+      const auth = requireAdmin(req, res);
+      if (!auth) return;
+
+      const sp = parsedUrl.searchParams;
+      const q = (sp.get('q') || sp.get('search') || '').trim().toLowerCase().slice(0, 120);
+      const status = (sp.get('status') || '').trim();
+      const paymentStatus = (sp.get('paymentStatus') || '').trim();
+
+      const where = [];
+      const params = [];
+      if (q) {
+        const like = `%${q}%`;
+        where.push(
+          '(LOWER(id) LIKE ? OR LOWER(customer_name) LIKE ? OR LOWER(email) LIKE ? OR LOWER(items_json) LIKE ?)'
+        );
+        params.push(like, like, like, like);
+      }
+      if (status && status !== 'All' && ALLOWED_ORDER_STATUSES.has(status)) {
+        where.push('status = ?');
+        params.push(status);
+      }
+      if (paymentStatus && paymentStatus !== 'All' && ALLOWED_PAYMENT_STATUSES.has(paymentStatus)) {
+        where.push('payment_status = ?');
+        params.push(paymentStatus);
+      }
+      const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+      const rows = db
+        .prepare(`SELECT * FROM orders ${whereSql} ORDER BY datetime(created_at) DESC`)
+        .all(...params)
+        .map(serializeOrder);
+
+      return sendCsv(
+        req,
+        res,
+        `nihaya-orders-${getLocalDateKey()}.csv`,
+        [
+          'Order ID',
+          'Date',
+          'Customer',
+          'Email',
+          'Mobile',
+          'Fulfillment',
+          'Courier',
+          'Tracking Number',
+          'Address / Location',
+          'Items',
+          'Subtotal (PHP)',
+          'Shipping (PHP)',
+          'Total (PHP)',
+          'Payment Status',
+          'Order Status',
+          'Notes',
+        ],
+        rows.map((o) => [
+          o.id,
+          o.date,
+          o.customerName,
+          o.email,
+          o.phone,
+          o.deliveryMethod,
+          String(o.deliveryMethod || '').toLowerCase().includes('pickup') ? 'Store Pickup' : 'LBC',
+          String(o.deliveryMethod || '').toLowerCase().includes('pickup') ? '' : o.trackingNumber,
+          o.address,
+          o.items.map((i) => `${i.name} x ${i.qty}`).join('; '),
+          o.subtotal,
+          o.shipping,
+          o.total,
+          o.paymentStatus,
+          o.status,
+          o.notes,
+        ])
+      );
+    }
+
+    const orderTrackingMatch = pathname.match(/^\/api\/orders\/([^/]+)\/tracking$/);
+    if (method === 'PATCH' && orderTrackingMatch) {
+      const auth = requireAdmin(req, res, { requireCsrf: true });
+      if (!auth) return;
+
+      const id = decodeURIComponent(orderTrackingMatch[1]).slice(0, 64);
+      const existing = db.prepare('SELECT * FROM orders WHERE id = ?').get(id);
+      if (!existing) throw new HttpError(404, 'Order not found.');
+
+      const isPickup = String(existing.delivery_method || '').toLowerCase().includes('pickup');
+      if (isPickup) {
+        throw new HttpError(400, 'Store pickup orders do not require an LBC tracking number.');
+      }
+
+      const body = await readJsonBody(req);
+      const trackingNumber = cleanText(body.trackingNumber, 80, 'LBC tracking number');
+
+      db.prepare('UPDATE orders SET courier = ?, tracking_number = ?, updated_at = ? WHERE id = ?').run(
+        'LBC',
+        trackingNumber,
+        new Date().toISOString(),
+        id
+      );
+      const updatedRow = db.prepare('SELECT * FROM orders WHERE id = ?').get(id);
+      return sendJson(req, res, 200, serializeOrder(updatedRow));
     }
 
     const orderStatusMatch = pathname.match(/^\/api\/orders\/([^/]+)\/status$/);
@@ -1867,11 +2349,17 @@ async function handleApiRequest(req, res, parsedUrl) {
         throw new HttpError(400, 'Invalid order status.');
       }
 
-      db.prepare('UPDATE orders SET status = ?, updated_at = ? WHERE id = ?').run(
-        status,
-        new Date().toISOString(),
-        id
-      );
+      const isPickup = String(existing.delivery_method || '').toLowerCase().includes('pickup');
+      const nextCourier = isPickup ? '' : 'LBC';
+      const nextTracking = isPickup
+        ? ''
+        : body.trackingNumber !== undefined
+          ? cleanText(body.trackingNumber, 80, 'LBC tracking number')
+          : existing.tracking_number || '';
+
+      db.prepare(
+        'UPDATE orders SET status = ?, courier = ?, tracking_number = ?, updated_at = ? WHERE id = ?'
+      ).run(status, nextCourier, nextTracking, new Date().toISOString(), id);
       const updatedRow = db.prepare('SELECT * FROM orders WHERE id = ?').get(id);
       const updatedOrder = serializeOrder(updatedRow);
       if (status !== existing.status && status !== 'Pending') {
@@ -1964,17 +2452,70 @@ async function handleApiRequest(req, res, parsedUrl) {
       const auth = requireAdmin(req, res);
       if (!auth) return;
 
-      const items = db
-        .prepare('SELECT * FROM customers ORDER BY datetime(created_at) DESC')
-        .all()
-        .map(serializeCustomer);
+      const sp = parsedUrl.searchParams;
+      const paged = parsePagination(sp, { defaultLimit: 10 });
+      const q = (sp.get('q') || sp.get('search') || '').trim().toLowerCase().slice(0, 120);
+      const status = (sp.get('status') || '').trim();
+      const sortParam = (sp.get('sort') || 'joined').trim().toLowerCase();
+      const dir = String(sp.get('dir') || 'desc').trim().toLowerCase() === 'asc' ? 'ASC' : 'DESC';
+
+      const where = [];
+      const params = [];
+      if (q) {
+        const like = `%${q}%`;
+        where.push('(LOWER(name) LIKE ? OR LOWER(email) LIKE ? OR LOWER(phone) LIKE ?)');
+        params.push(like, like, like);
+      }
+      if (status && status !== 'All' && ['Active', 'New', 'Inactive'].includes(status)) {
+        where.push('status = ?');
+        params.push(status);
+      }
+
+      const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+      const sortColumnMap = {
+        name: 'LOWER(name)',
+        email: 'LOWER(email)',
+        orders: 'orders_count',
+        spent: 'total_spent',
+        status: 'status',
+        joined: 'datetime(created_at)',
+      };
+      const orderCol = sortColumnMap[sortParam] || 'datetime(created_at)';
+
+      const total = Number(db.prepare(`SELECT COUNT(*) AS count FROM customers ${whereSql}`).get(...params)?.count) || 0;
+      const totalPages = Math.max(1, Math.ceil(total / paged.limit));
+      const safePage = Math.min(paged.page, totalPages);
+      const offset = (safePage - 1) * paged.limit;
+
+      const querySql = paged.hasExplicit
+        ? `SELECT * FROM customers ${whereSql} ORDER BY ${orderCol} ${dir}, datetime(created_at) DESC LIMIT ? OFFSET ?`
+        : `SELECT * FROM customers ${whereSql} ORDER BY ${orderCol} ${dir}, datetime(created_at) DESC`;
+      const queryParams = paged.hasExplicit ? [...params, paged.limit, offset] : params;
+      const items = db.prepare(querySql).all(...queryParams).map(serializeCustomer);
+
+      const monthPrefix = `${getLocalDateKey().slice(0, 7)}%`;
+      const summaryRow = db
+        .prepare(
+          `SELECT
+             COUNT(*) AS totalCustomers,
+             SUM(CASE WHEN created_at LIKE ? THEN 1 ELSE 0 END) AS newThisMonth,
+             SUM(CASE WHEN orders_count >= 2 THEN 1 ELSE 0 END) AS repeatCustomers
+           FROM customers`
+        )
+        .get(monthPrefix);
 
       return sendJson(req, res, 200, {
         items,
         summary: {
-          totalCustomers: items.length,
-          newThisMonth: items.filter((c) => c.status === 'New').length,
-          repeatCustomers: items.filter((c) => c.orders >= 2).length,
+          totalCustomers: Number(summaryRow?.totalCustomers) || 0,
+          newThisMonth: Number(summaryRow?.newThisMonth) || 0,
+          repeatCustomers: Number(summaryRow?.repeatCustomers) || 0,
+        },
+        pagination: {
+          page: paged.hasExplicit ? safePage : 1,
+          limit: paged.hasExplicit ? paged.limit : Math.max(items.length, 1),
+          total,
+          totalPages: paged.hasExplicit ? totalPages : 1,
         },
       });
     }
@@ -2000,17 +2541,67 @@ async function handleApiRequest(req, res, parsedUrl) {
       const auth = requireAdmin(req, res);
       if (!auth) return;
 
-      const items = db
-        .prepare('SELECT * FROM inquiries ORDER BY datetime(created_at) DESC')
-        .all()
-        .map(serializeInquiry);
+      const sp = parsedUrl.searchParams;
+      const paged = parsePagination(sp, { defaultLimit: 10 });
+      const q = (sp.get('q') || sp.get('search') || '').trim().toLowerCase().slice(0, 120);
+      const status = (sp.get('status') || '').trim();
+      const sortParam = (sp.get('sort') || 'date').trim().toLowerCase();
+      const dir = String(sp.get('dir') || 'desc').trim().toLowerCase() === 'asc' ? 'ASC' : 'DESC';
+
+      const where = [];
+      const params = [];
+      if (q) {
+        const like = `%${q}%`;
+        where.push('(LOWER(name) LIKE ? OR LOWER(email) LIKE ? OR LOWER(message) LIKE ?)');
+        params.push(like, like, like);
+      }
+      if (status && status !== 'All' && ALLOWED_INQUIRY_STATUSES.has(status)) {
+        where.push('status = ?');
+        params.push(status);
+      }
+
+      const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+      const sortColumnMap = {
+        name: 'LOWER(name)',
+        email: 'LOWER(email)',
+        status: 'status',
+        date: 'datetime(created_at)',
+      };
+      const orderCol = sortColumnMap[sortParam] || 'datetime(created_at)';
+
+      const total = Number(db.prepare(`SELECT COUNT(*) AS count FROM inquiries ${whereSql}`).get(...params)?.count) || 0;
+      const totalPages = Math.max(1, Math.ceil(total / paged.limit));
+      const safePage = Math.min(paged.page, totalPages);
+      const offset = (safePage - 1) * paged.limit;
+
+      const querySql = paged.hasExplicit
+        ? `SELECT * FROM inquiries ${whereSql} ORDER BY ${orderCol} ${dir}, datetime(created_at) DESC LIMIT ? OFFSET ?`
+        : `SELECT * FROM inquiries ${whereSql} ORDER BY ${orderCol} ${dir}, datetime(created_at) DESC`;
+      const queryParams = paged.hasExplicit ? [...params, paged.limit, offset] : params;
+      const items = db.prepare(querySql).all(...queryParams).map(serializeInquiry);
+
+      const summaryRow = db
+        .prepare(
+          `SELECT
+             COUNT(*) AS totalInquiries,
+             SUM(CASE WHEN status = 'Unread' THEN 1 ELSE 0 END) AS unreadCount,
+             SUM(CASE WHEN status = 'Resolved' THEN 1 ELSE 0 END) AS resolvedCount
+           FROM inquiries`
+        )
+        .get();
 
       return sendJson(req, res, 200, {
         items,
         summary: {
-          totalInquiries: items.length,
-          unreadCount: items.filter((i) => i.status === 'Unread').length,
-          resolvedCount: items.filter((i) => i.status === 'Resolved').length,
+          totalInquiries: Number(summaryRow?.totalInquiries) || 0,
+          unreadCount: Number(summaryRow?.unreadCount) || 0,
+          resolvedCount: Number(summaryRow?.resolvedCount) || 0,
+        },
+        pagination: {
+          page: paged.hasExplicit ? safePage : 1,
+          limit: paged.hasExplicit ? paged.limit : Math.max(items.length, 1),
+          total,
+          totalPages: paged.hasExplicit ? totalPages : 1,
         },
       });
     }
