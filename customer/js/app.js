@@ -529,6 +529,10 @@ function initCategoryChips() {
       chip.classList.add("chip--active");
 
       const category = chip.dataset.category;
+      if (document.body.dataset.page === "search") {
+        window.location.href = `shop.html?category=${encodeURIComponent(category)}`;
+        return;
+      }
       AppState.shop.activeCategory = category;
       AppState.shop.currentPage = 1;
 
