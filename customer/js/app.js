@@ -1105,7 +1105,7 @@ function renderCartPage() {
   }
 
   if (items.length === 0) {
-    window.location.href = "cart-empty.html";
+    window.location.replace("cart-empty.html");
     return;
   }
 
@@ -1323,7 +1323,7 @@ function initRemoveButtons() {
         cartItem.remove();
         if (divider?.classList.contains("divider")) divider.remove();
         if (AppState.cart.items.length === 0) {
-          window.location.href = "cart-empty.html";
+          window.location.replace("cart-empty.html");
         }
       }, 250);
     };
@@ -1595,7 +1595,7 @@ function renderCheckoutSummary() {
 function checkEmptyCart() {
   const items = document.querySelectorAll(".cart-item");
   if (items.length === 0) {
-    window.location.href = "cart-empty.html";
+    window.location.replace("cart-empty.html");
   }
 }
 
@@ -3385,7 +3385,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     case "cart-empty":
       if (AppState.cart.items.length > 0) {
-        window.location.href = "cart.html";
+        window.location.replace("cart.html");
       }
       break;
 
