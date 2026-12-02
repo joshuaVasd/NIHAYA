@@ -5064,11 +5064,13 @@
         const initial = (displayName[0] || 'A').toUpperCase();
 
         const nameEl = document.getElementById('topbar-admin-name');
+        const roleEl = document.querySelector('.profile-role');
         const ddName = document.getElementById('dropdown-admin-name');
         const ddEmail = document.getElementById('dropdown-admin-email');
         const orb = document.getElementById('topbar-avatar');
 
         if (nameEl) nameEl.textContent = displayName;
+        if (roleEl) roleEl.textContent = user.role || 'Admin';
         if (ddName) ddName.textContent = displayName;
         if (ddEmail) ddEmail.textContent = user.email || '';
         if (orb) {
