@@ -1174,11 +1174,11 @@
               <div class="weekly-bars">
                 ${data.weeklyOrders
                   .map((w) => {
-                    const pct = Math.max(18, Math.round((w.count / maxBar) * 100));
+                    const pct = w.count === 0 ? 0 : Math.max(18, Math.round((w.count / maxBar) * 100));
                     return `
                       <div class="bar-col">
                         <span class="bar-num">${w.count}</span>
-                        <div class="bar-fill" style="height:${pct}%"></div>
+                        <div class="bar-fill" style="height:${pct}%;${w.count === 0 ? 'min-height:3px;opacity:0.25' : ''}"></div>
                         <span class="bar-day">${UI.esc(w.day)}</span>
                       </div>`;
                   })
@@ -1269,15 +1269,19 @@
                 <a href="./products.html?view=all" class="view-all">View all <i data-lucide="arrow-right"></i></a>
               </div>
               <div class="clean-list">
-                ${data.bestSellers
-                  .map(
-                    (p) => `
-                    <div class="row-between">
-                      <span style="font-size:13.5px">${UI.esc(p.name)}</span>
-                      <span style="font-size:13px;font-weight:600;color:var(--primary)">${p.sales} sold</span>
-                    </div>`
-                  )
-                  .join('')}
+                ${
+                  data.bestSellers.length === 0
+                    ? UI.emptyStateHTML('No products yet', 'Add products to track best sellers.')
+                    : data.bestSellers
+                        .map(
+                          (p) => `
+                          <div class="row-between">
+                            <span style="font-size:13.5px">${UI.esc(p.name)}</span>
+                            <span style="font-size:13px;font-weight:600;color:var(--primary)">${p.sales} sold</span>
+                          </div>`
+                        )
+                        .join('')
+                }
               </div>
             </div>
 
@@ -1287,16 +1291,20 @@
                 <a href="./products.html?view=all" class="view-all">View all <i data-lucide="arrow-right"></i></a>
               </div>
               <div class="clean-list">
-                ${data.stockWatch
-                  .map((p) => {
-                    const isLow = p.stock <= 5;
-                    return `
-                      <div class="row-between" style="padding:7px 0">
-                        <span style="font-size:13px">${UI.esc(p.name)}</span>
-                        <span class="status-pill ${isLow ? 'pill-red' : 'pill-green'}">${p.stock === 0 ? 'Out of stock' : p.stock + ' left'}</span>
-                      </div>`;
-                  })
-                  .join('')}
+                ${
+                  data.stockWatch.length === 0
+                    ? UI.emptyStateHTML('No inventory yet', 'Published products will appear here.')
+                    : data.stockWatch
+                        .map((p) => {
+                          const isLow = p.stock <= 9;
+                          return `
+                            <div class="row-between" style="padding:7px 0">
+                              <span style="font-size:13px">${UI.esc(p.name)}</span>
+                              <span class="status-pill ${isLow ? 'pill-red' : 'pill-green'}">${p.stock === 0 ? 'Out of stock' : p.stock + ' left'}</span>
+                            </div>`;
+                        })
+                        .join('')
+                }
               </div>
             </div>
           </section>
