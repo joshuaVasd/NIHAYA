@@ -2436,15 +2436,32 @@
       }
     }
 
+    const stockInputEl = root.querySelector('input[name="stock"]');
+
     showToggleBtn?.addEventListener('click', () => {
       showOnWebsite = !showOnWebsite;
-      const currentStock = Number(root.querySelector('input[name="stock"]')?.value ?? 1);
+      const rawStock = String(stockInputEl?.value ?? '').trim();
+      const currentStock = rawStock === '' ? 1 : Number(rawStock);
       if (!showOnWebsite) {
         visibilityStatus = 'Hidden';
       } else {
-        visibilityStatus = currentStock <= 0 ? 'Out of Stock' : 'Published';
+        visibilityStatus = Number.isFinite(currentStock) && currentStock <= 0 ? 'Out of Stock' : 'Published';
       }
       syncVisibilityUi();
+    });
+
+    stockInputEl?.addEventListener('input', () => {
+      const rawStock = String(stockInputEl.value ?? '').trim();
+      if (rawStock === '') return;
+      const numericStock = Number(rawStock);
+      if (!Number.isFinite(numericStock)) return;
+      if (numericStock > 0 && showOnWebsite && visibilityStatus === 'Out of Stock') {
+        visibilityStatus = 'Published';
+        syncVisibilityUi();
+      } else if (numericStock <= 0 && visibilityStatus === 'Published') {
+        visibilityStatus = 'Out of Stock';
+        syncVisibilityUi();
+      }
     });
 
     visSelectEl?.addEventListener('change', (e) => {

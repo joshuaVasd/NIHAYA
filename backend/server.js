@@ -2410,8 +2410,17 @@ async function handleApiRequest(req, res, parsedUrl) {
           body.boxContents !== undefined ? cleanText(body.boxContents, 500, 'Box contents') : existing.box_contents;
         const featured = body.featured !== undefined ? (body.featured ? 1 : 0) : existing.featured;
 
+        const requestedVis =
+          body.visibilityStatus !== undefined ? body.visibilityStatus : existing.visibility_status;
+        const effectiveVis =
+          existing.stock <= 0 &&
+          stock > 0 &&
+          existing.visibility_status === 'Out of Stock' &&
+          requestedVis === 'Out of Stock'
+            ? 'Published'
+            : requestedVis;
         const { visibilityStatus, showOnWebsite } = normalizeVisibility(
-          body.visibilityStatus !== undefined ? body.visibilityStatus : existing.visibility_status,
+          effectiveVis,
           body.showOnWebsite !== undefined ? body.showOnWebsite : Boolean(existing.show_on_website),
           stock
         );
