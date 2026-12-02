@@ -107,8 +107,14 @@ function loadStoredCart() {
   const stored = localStorage.getItem("nihaya_cart");
   if (stored) {
     try {
-      return JSON.parse(stored);
-    } catch (e) {}
+      const parsed = JSON.parse(stored);
+      if (Array.isArray(parsed)) {
+        return parsed.filter((item) => item && typeof item === "object" && item.id);
+      }
+      localStorage.removeItem("nihaya_cart");
+    } catch (e) {
+      localStorage.removeItem("nihaya_cart");
+    }
   }
   return [];
 }
