@@ -4887,6 +4887,12 @@
           UI.setButtonBusy(submitBtn, false);
         }
       });
+
+      document.getElementById('fp-different')?.addEventListener('click', () => {
+        document.getElementById('fp-sent').classList.add('hidden');
+        document.getElementById('fp-form').classList.remove('hidden');
+        document.getElementById('fp-email')?.focus();
+      });
     }
 
     if (authPage === 'forgot-username') {
