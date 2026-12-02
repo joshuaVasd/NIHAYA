@@ -2057,6 +2057,7 @@ function startPaymentCountdown() {
   }
 
   let secondsLeft = 15 * 60 - 1;
+  timerEl.style.color = "";
   const renderTimer = () => {
     const mins = String(Math.floor(secondsLeft / 60)).padStart(2, "0");
     const secs = String(secondsLeft % 60).padStart(2, "0");
@@ -2071,6 +2072,12 @@ function startPaymentCountdown() {
     } else {
       clearInterval(paymentCountdownInterval);
       paymentCountdownInterval = null;
+      timerEl.textContent = "Expired";
+      timerEl.style.color = "var(--color-danger)";
+      showToast(
+        "Payment session timer ended",
+        "You can still submit your proof of payment or go back to review your order.",
+      );
     }
   }, 1000);
 }
@@ -2096,18 +2103,28 @@ function savePaymentQRCode() {
       ctx.fillStyle = "#12301f";
       ctx.font = "600 34px Inter, Arial, sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText(settings.accountName, w / 2, 76);
+      ctx.fillText(settings.accountName, w / 2, 76, w - 80);
 
       ctx.fillStyle = "#295b53";
       ctx.font = "500 22px Inter, Arial, sans-serif";
-      ctx.fillText(settings.methodLabel, w / 2, 114);
+      ctx.fillText(settings.methodLabel, w / 2, 114, w - 80);
 
-      const qrSize = 720;
-      ctx.drawImage(img, (w - qrSize) / 2, 150, qrSize, qrSize);
+      const boxSize = 720;
+      const boxX = (w - boxSize) / 2;
+      const boxY = 150;
+      const scale = Math.min(
+        boxSize / img.naturalWidth,
+        boxSize / img.naturalHeight,
+      );
+      const drawW = img.naturalWidth * scale;
+      const drawH = img.naturalHeight * scale;
+      const drawX = boxX + (boxSize - drawW) / 2;
+      const drawY = boxY + (boxSize - drawH) / 2;
+      ctx.drawImage(img, drawX, drawY, drawW, drawH);
 
       ctx.fillStyle = "#0f6b36";
       ctx.font = "700 32px Inter, Arial, sans-serif";
-      ctx.fillText(`Total: ${totalText}`, w / 2, 945);
+      ctx.fillText(`Total: ${totalText}`, w / 2, 945, w - 80);
 
       ctx.fillStyle = "#295b53";
       ctx.font = "400 20px Inter, Arial, sans-serif";
@@ -2115,6 +2132,7 @@ function savePaymentQRCode() {
         "Scan or upload in GCash, Maya, GoTyme, or any InstaPay app",
         w / 2,
         988,
+        w - 80,
       );
 
       const link = document.createElement("a");
