@@ -87,6 +87,9 @@ function normalizeProduct(p) {
     gallery: Array.isArray(p.gallery)
       ? p.gallery.map(resolveMediaUrl).filter(Boolean)
       : [],
+    colors: Array.isArray(p.colors)
+      ? p.colors.map((c) => String(c || "").trim()).filter(Boolean)
+      : [],
     sales: Number(p.sales) || 0,
     date: p.createdAt || new Date().toISOString(),
   };
@@ -140,7 +143,7 @@ const AppState = {
   checkout: {
     step: 1,
     deliveryMethod: "delivery",
-    paymentMethod: "qrph",
+    paymentMethod: "",
     paymentSettings: null,
     proofOfPayment: null,
     formData: {
@@ -709,9 +712,158 @@ function showToast(title, desc = "", actionText = null, actionHref = null) {
   }, 3200);
 }
 
+const CUSTOMER_COLOR_SWATCH_MAP = {
+  black: "#1f2937",
+  white: "#f9fafb",
+  silver: "#cbd5e1",
+  gray: "#94a3b8",
+  grey: "#94a3b8",
+  "space gray": "#4b5563",
+  gold: "#d4af37",
+  yellow: "#facc15",
+  blue: "#2563eb",
+  navy: "#1e3a8a",
+  green: "#15803d",
+  purple: "#7e22ce",
+  lavender: "#c084fc",
+  pink: "#ec4899",
+  red: "#dc2626",
+  orange: "#f97316",
+  titanium: "#9ca3af",
+  midnight: "#111827",
+  starlight: "#f3f0e6",
+};
+
+function resolveCustomerColorHex(name) {
+  const lower = String(name || "").trim().toLowerCase();
+  if (CUSTOMER_COLOR_SWATCH_MAP[lower]) return CUSTOMER_COLOR_SWATCH_MAP[lower];
+  for (const [key, hex] of Object.entries(CUSTOMER_COLOR_SWATCH_MAP)) {
+    if (lower.includes(key)) return hex;
+  }
+  return "";
+}
+
+// Quick color picker modal when clicking Add to Cart on a multi-color product card
+function openQuickColorPickerModal(product, triggerButton) {
+  document.getElementById("quick-color-modal")?.remove();
+
+  let pickedColor = "";
+  const overlay = document.createElement("div");
+  overlay.id = "quick-color-modal";
+  overlay.className = "quick-color-modal";
+  overlay.setAttribute("role", "dialog");
+  overlay.setAttribute("aria-modal", "true");
+  overlay.setAttribute("aria-label", `Choose color for ${product.name}`);
+
+  const imgHtml = product.image
+    ? `<img src="${escapeHtml(product.image)}" alt="${escapeHtml(product.name)}" class="quick-color-modal__img" />`
+    : "";
+
+  overlay.innerHTML = `
+    <div class="quick-color-modal__box">
+      <div class="quick-color-modal__head">
+        <div class="quick-color-modal__prod">
+          ${imgHtml}
+          <div>
+            <div class="quick-color-modal__title">${escapeHtml(product.name)}</div>
+            <div class="quick-color-modal__price">${formatCurrency(product.price)}</div>
+          </div>
+        </div>
+        <button type="button" class="quick-color-modal__close" aria-label="Close">&times;</button>
+      </div>
+      <div class="quick-color-modal__body">
+        <p class="product-detail__qty-label" id="quick-color-label">Choose a color *</p>
+        <div class="color-options-grid" role="radiogroup" aria-label="Choose product color">
+          ${product.colors
+            .map((c) => {
+              const hex = resolveCustomerColorHex(c);
+              return `
+                <button
+                  type="button"
+                  class="color-option-btn"
+                  data-quick-color="${escapeHtml(c)}"
+                  role="radio"
+                  aria-checked="false"
+                >
+                  ${hex ? `<span class="color-option-dot" style="background:${hex}"></span>` : ""}
+                  <span>${escapeHtml(c)}</span>
+                </button>`;
+            })
+            .join("")}
+        </div>
+        <span class="form-error" id="quick-color-error" role="alert">Please select a color to add to cart.</span>
+      </div>
+      <div class="quick-color-modal__actions">
+        <button type="button" class="btn btn--secondary" data-quick-cancel>Cancel</button>
+        <button type="button" class="btn btn--primary" id="quick-color-confirm">Add to Cart</button>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(overlay);
+
+  const close = () => overlay.remove();
+  overlay.querySelector(".quick-color-modal__close")?.addEventListener("click", close);
+  overlay.querySelector("[data-quick-cancel]")?.addEventListener("click", close);
+  overlay.addEventListener("click", (e) => {
+    if (e.target === overlay) close();
+  });
+
+  const labelEl = overlay.querySelector("#quick-color-label");
+  const bodyEl = overlay.querySelector(".quick-color-modal__body");
+  overlay.querySelectorAll("[data-quick-color]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      pickedColor = btn.dataset.quickColor || "";
+      overlay.querySelectorAll("[data-quick-color]").forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle("color-option-btn--selected", active);
+        b.setAttribute("aria-checked", String(active));
+      });
+      bodyEl?.classList.remove("has-error");
+      if (labelEl) {
+        labelEl.innerHTML = `Color: <strong style="color:var(--color-primary)">${escapeHtml(pickedColor)}</strong>`;
+      }
+    });
+  });
+
+  overlay.querySelector("#quick-color-confirm")?.addEventListener("click", () => {
+    if (!pickedColor) {
+      bodyEl?.classList.add("has-error");
+      return;
+    }
+    AppState.cart.items.push({
+      id: String(product.id),
+      name: product.name,
+      brand: product.brand,
+      color: pickedColor,
+      price: product.price,
+      image: product.image || "",
+      quantity: 1,
+      selected: true,
+    });
+    AppState.cart.selectedIds.add(String(product.id));
+    if (triggerButton) {
+      triggerButton.classList.remove("btn--primary");
+      triggerButton.classList.add("btn--added");
+      triggerButton.textContent = "✓ Added";
+    }
+    saveCart(AppState.cart.items);
+    updateCartCount(AppState.cart.items.length);
+    showToast("Added to Cart!", `${product.name} (${pickedColor})`, "View Cart", "cart.html");
+    close();
+  });
+}
+
 // Add or remove item from cart
 async function addToCart(productId, button) {
-  const product = ProductService.find(productId);
+  let product = ProductService.find(productId);
+  if (!product && productId) {
+    try {
+      product = await ProductService.getById(productId);
+    } catch {
+      product = null;
+    }
+  }
   if (!product || !product.inStock) return;
 
   const existingIdx = AppState.cart.items.findIndex(
@@ -727,11 +879,20 @@ async function addToCart(productId, button) {
     button.textContent = "Add to Cart";
     showToast("Removed from cart", product.name);
   } else {
+    if (Array.isArray(product.colors) && product.colors.length > 1) {
+      openQuickColorPickerModal(product, button);
+      return;
+    }
+    const defaultColor =
+      Array.isArray(product.colors) && product.colors.length === 1
+        ? product.colors[0]
+        : "";
     // Add to cart
     AppState.cart.items.push({
       id: String(product.id),
       name: product.name,
       brand: product.brand,
+      color: defaultColor,
       price: product.price,
       image: product.image || "",
       quantity: 1,
@@ -741,7 +902,12 @@ async function addToCart(productId, button) {
     button.classList.remove("btn--primary");
     button.classList.add("btn--added");
     button.textContent = "✓ Added";
-    showToast("Added to Cart!", product.name, "View Cart", "cart.html");
+    showToast(
+      "Added to Cart!",
+      defaultColor ? `${product.name} (${defaultColor})` : product.name,
+      "View Cart",
+      "cart.html",
+    );
   }
 
   saveCart(AppState.cart.items);
@@ -805,6 +971,7 @@ function renderCartPage() {
             <span class="cart-item__price">${formatCurrency(item.price)}</span>
           </div>
           <span class="cart-item__brand">${escapeHtml(item.brand || "NIHAYA")}</span>
+          ${item.color ? `<span class="cart-item__color">Color: ${escapeHtml(item.color)}</span>` : ""}
           <div class="quantity-control">
             <span class="quantity-control__btn" role="button" aria-label="Decrease quantity">−</span>
             <span class="quantity-control__value">${item.quantity || 1}</span>
@@ -1042,7 +1209,7 @@ function renderCheckoutSummary() {
     itemsHtml += `
       <div class="order-summary__item">
         <div class="order-summary__thumb">${thumbImg}</div>
-        <span class="order-summary__item-name">${escapeHtml(item.name)} × ${item.quantity || 1}</span>
+        <span class="order-summary__item-name">${escapeHtml(item.name)}${item.color ? ` (${escapeHtml(item.color)})` : ""} × ${item.quantity || 1}</span>
         <span class="order-summary__item-price">${formatCurrency(itemTotal)}</span>
       </div>
     `;
@@ -1185,18 +1352,32 @@ function initCheckoutFlow() {
 // Initialize payment method selection
 function initPaymentOptions() {
   const proofPaymentLabel = document.getElementById("proof-payment-label");
-  document.querySelectorAll(".payment-option").forEach((option) => {
-    option.addEventListener("click", () => {
-      document
-        .querySelectorAll(".payment-option")
-        .forEach((o) => o.classList.remove("payment-option--selected"));
-      option.classList.add("payment-option--selected");
-      AppState.checkout.paymentMethod = option.dataset.payment;
-      const labelText = option
-        .querySelector(".payment-option__label")
-        ?.textContent?.trim();
-      if (proofPaymentLabel && labelText) {
-        proofPaymentLabel.textContent = labelText;
+  const paymentSection = document.getElementById("payment-method-section");
+  const paymentOptions = document.querySelectorAll(".payment-option[data-payment]");
+
+  const selectPaymentOption = (option) => {
+    paymentOptions.forEach((o) => {
+      o.classList.remove("payment-option--selected");
+      o.setAttribute("aria-checked", "false");
+    });
+    option.classList.add("payment-option--selected");
+    option.setAttribute("aria-checked", "true");
+    AppState.checkout.paymentMethod = option.dataset.payment || "";
+    paymentSection?.classList.remove("has-error");
+    const labelText = option
+      .querySelector(".payment-option__label")
+      ?.textContent?.trim();
+    if (proofPaymentLabel && labelText) {
+      proofPaymentLabel.textContent = labelText;
+    }
+  };
+
+  paymentOptions.forEach((option) => {
+    option.addEventListener("click", () => selectPaymentOption(option));
+    option.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        selectPaymentOption(option);
       }
     });
   });
@@ -1748,6 +1929,20 @@ function validateCheckoutForm() {
     }
   });
 
+  const paymentSection = document.getElementById("payment-method-section");
+  const selectedPaymentEl = document.querySelector(
+    ".payment-option[data-payment].payment-option--selected",
+  );
+  if (!AppState.checkout.paymentMethod || !selectedPaymentEl) {
+    paymentSection?.classList.add("has-error");
+    if (isValid) {
+      paymentSection?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+    isValid = false;
+  } else {
+    paymentSection?.classList.remove("has-error");
+  }
+
   return isValid;
 }
 
@@ -1848,6 +2043,7 @@ async function submitPaymentAndOrder() {
       items: itemsToOrder.map((i) => ({
         id: i.id,
         name: i.name,
+        color: i.color || "",
         quantity: Number(i.quantity || 1),
       })),
     };
@@ -2303,6 +2499,102 @@ async function initProductDetail() {
   const addBtn = document.querySelector(
     ".product-detail__actions .btn--add-to-cart",
   );
+  const colorsWrap = document.getElementById("product-detail-colors-wrap");
+  const availableColors = Array.isArray(product.colors) ? product.colors : [];
+  const existingCartItem = AppState.cart.items.find((i) => i.id === product.id);
+  let selectedColor =
+    existingCartItem?.color && availableColors.includes(existingCartItem.color)
+      ? existingCartItem.color
+      : availableColors.length === 1
+        ? availableColors[0]
+        : "";
+
+  const COLOR_SWATCH_MAP = {
+    black: "#1f2937",
+    white: "#f9fafb",
+    silver: "#cbd5e1",
+    gray: "#94a3b8",
+    grey: "#94a3b8",
+    "space gray": "#4b5563",
+    gold: "#d4af37",
+    yellow: "#facc15",
+    blue: "#2563eb",
+    navy: "#1e3a8a",
+    green: "#15803d",
+    purple: "#7e22ce",
+    lavender: "#c084fc",
+    pink: "#ec4899",
+    red: "#dc2626",
+    orange: "#f97316",
+    titanium: "#9ca3af",
+    midnight: "#111827",
+    starlight: "#f3f0e6",
+  };
+  const resolveColorHex = (name) => {
+    const lower = String(name || "").trim().toLowerCase();
+    if (COLOR_SWATCH_MAP[lower]) return COLOR_SWATCH_MAP[lower];
+    for (const [key, hex] of Object.entries(COLOR_SWATCH_MAP)) {
+      if (lower.includes(key)) return hex;
+    }
+    return "";
+  };
+
+  if (colorsWrap) {
+    if (availableColors.length > 0 && product.inStock) {
+      colorsWrap.hidden = false;
+      const renderColorChoices = () => {
+        colorsWrap.innerHTML = `
+          <p class="product-detail__qty-label">
+            Color${selectedColor ? `: <strong style="color:var(--color-primary)">${escapeHtml(selectedColor)}</strong>` : " *"}
+          </p>
+          <div class="color-options-grid" role="radiogroup" aria-label="Choose product color">
+            ${availableColors
+              .map((c) => {
+                const hex = resolveColorHex(c);
+                const isSelected = selectedColor === c;
+                return `
+                  <button
+                    type="button"
+                    class="color-option-btn ${isSelected ? "color-option-btn--selected" : ""}"
+                    data-color-choice="${escapeHtml(c)}"
+                    role="radio"
+                    aria-checked="${isSelected}"
+                  >
+                    ${hex ? `<span class="color-option-dot" style="background:${hex}"></span>` : ""}
+                    <span>${escapeHtml(c)}</span>
+                  </button>`;
+              })
+              .join("")}
+          </div>
+          <span class="form-error" id="product-color-error" role="alert">Please select a color before adding to cart.</span>
+        `;
+
+        colorsWrap.querySelectorAll("[data-color-choice]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            selectedColor = btn.dataset.colorChoice || "";
+            colorsWrap.classList.remove("has-error");
+            renderColorChoices();
+            const existing = AppState.cart.items.find((i) => i.id === product.id);
+            if (existing && addBtn) {
+              if (existing.color !== selectedColor) {
+                addBtn.classList.remove("btn--added");
+                addBtn.classList.add("btn--primary");
+                addBtn.textContent = "Update Color in Cart";
+              } else {
+                addBtn.classList.remove("btn--primary");
+                addBtn.classList.add("btn--added");
+                addBtn.textContent = "✓ Added";
+              }
+            }
+          });
+        });
+      };
+      renderColorChoices();
+    } else {
+      colorsWrap.hidden = true;
+      colorsWrap.innerHTML = "";
+    }
+  }
 
   if (addBtn) {
     if (!product.inStock) {
@@ -2322,6 +2614,12 @@ async function initProductDetail() {
 
     addBtn.onclick = (e) => {
       e.preventDefault();
+      if (availableColors.length > 0 && !selectedColor) {
+        colorsWrap?.classList.add("has-error");
+        colorsWrap?.scrollIntoView({ behavior: "smooth", block: "center" });
+        return;
+      }
+
       const quantity = Math.min(
         product.stock,
         Math.max(
@@ -2337,17 +2635,30 @@ async function initProductDetail() {
         (i) => i.id === product.id,
       );
       if (existingIdx > -1) {
-        AppState.cart.items.splice(existingIdx, 1);
-        AppState.cart.selectedIds.delete(product.id);
-        addBtn.classList.remove("btn--added");
-        addBtn.classList.add("btn--primary");
-        addBtn.textContent = "Add to Cart";
-        showToast("Removed from cart", product.name);
+        if (
+          availableColors.length > 0 &&
+          AppState.cart.items[existingIdx].color !== selectedColor
+        ) {
+          AppState.cart.items[existingIdx].color = selectedColor;
+          AppState.cart.items[existingIdx].quantity = quantity;
+          addBtn.classList.remove("btn--primary");
+          addBtn.classList.add("btn--added");
+          addBtn.textContent = "✓ Added";
+          showToast("Cart updated", `${product.name} (${selectedColor})`);
+        } else {
+          AppState.cart.items.splice(existingIdx, 1);
+          AppState.cart.selectedIds.delete(product.id);
+          addBtn.classList.remove("btn--added");
+          addBtn.classList.add("btn--primary");
+          addBtn.textContent = "Add to Cart";
+          showToast("Removed from cart", product.name);
+        }
       } else {
         AppState.cart.items.push({
           id: product.id,
           name: product.name,
           brand: product.brand,
+          color: selectedColor,
           price: product.price,
           image: product.image || "",
           quantity,
@@ -2357,7 +2668,12 @@ async function initProductDetail() {
         addBtn.classList.remove("btn--primary");
         addBtn.classList.add("btn--added");
         addBtn.textContent = "✓ Added";
-        showToast("Added to Cart!", product.name, "View Cart", "cart.html");
+        showToast(
+          "Added to Cart!",
+          selectedColor ? `${product.name} (${selectedColor})` : product.name,
+          "View Cart",
+          "cart.html",
+        );
       }
 
       saveCart(AppState.cart.items);
@@ -2420,11 +2736,17 @@ async function initHomePage() {
   if (spotlight) {
     try {
       const featured = await ProductService.getFeatured();
+      const descEl = spotlight.querySelector(".spotlight__desc");
       if (!featured) {
+        spotlight.href = "shop.html";
+        const existingThumb = spotlight.querySelector(".spotlight__thumb");
+        if (existingThumb) existingThumb.remove();
         spotlight.querySelector(".spotlight__title").textContent = "New arrivals coming soon";
         spotlight.querySelector(".spotlight__title").classList.remove("skeleton-text");
-        spotlight.querySelector(".spotlight__desc").textContent =
-          "Check back soon or browse our store catalog.";
+        if (descEl) {
+          descEl.hidden = false;
+          descEl.textContent = "Check back soon or browse our store catalog.";
+        }
         spotlight.querySelector(".spotlight__price").textContent = "";
       } else {
         spotlight.href = `product-detail.html?id=${encodeURIComponent(featured.id)}`;
@@ -2441,11 +2763,10 @@ async function initHomePage() {
         spotlight
           .querySelector(".spotlight__title")
           .classList.remove("skeleton-text");
-        spotlight.querySelector(".spotlight__desc").textContent =
-          featured.description ||
-          (featured.inStock
-            ? "In stock now at our Daet store."
-            : "Currently out of stock.");
+        if (descEl) {
+          descEl.textContent = "";
+          descEl.hidden = true;
+        }
         spotlight.querySelector(".spotlight__price").textContent = formatCurrency(
           featured.price,
         );
@@ -2453,8 +2774,12 @@ async function initHomePage() {
     } catch (e) {
       spotlight.querySelector(".spotlight__title").textContent = "Storefront offline";
       spotlight.querySelector(".spotlight__title").classList.remove("skeleton-text");
-      spotlight.querySelector(".spotlight__desc").textContent =
-        "Start the NIHAYA backend server to view live featured products.";
+      const descEl = spotlight.querySelector(".spotlight__desc");
+      if (descEl) {
+        descEl.hidden = false;
+        descEl.textContent =
+          "Start the NIHAYA backend server to view live featured products.";
+      }
     }
   }
 

@@ -2863,4 +2863,93 @@ select:disabled {
   color: #ffffff;
 }
 
+/* ---------- Product Color Options Manager ---------- */
+.color-manager-input-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.color-manager-input-row .figma-input {
+  flex: 1;
+}
+
+.color-manager-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.color-preset-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: #ffffff;
+  color: var(--ink-dark);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.color-preset-btn:hover {
+  border-color: var(--primary);
+  background: #f3faf5;
+}
+
+.color-preset-btn.active {
+  border-color: var(--primary);
+  background: #e6f4ec;
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.color-manager-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  min-height: 28px;
+}
+
+.color-tag-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px 5px 10px;
+  border-radius: 999px;
+  background: #edf7f1;
+  border: 1px solid #cce7d6;
+  color: var(--primary);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.color-swatch-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.2);
+  flex-shrink: 0;
+}
+
+.color-tag-remove {
+  background: none;
+  border: none;
+  color: var(--primary);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 2px;
+}
+
+.color-tag-remove:hover {
+  color: var(--danger);
+}
+
 

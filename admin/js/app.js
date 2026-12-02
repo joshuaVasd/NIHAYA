@@ -851,6 +851,8 @@
       Pending: 'pill-amber',
       Processing: 'pill-blue',
       Shipped: 'pill-purple',
+      'Ready to Pickup': 'pill-purple',
+      Completed: 'pill-green',
       Delivered: 'pill-green',
       Cancelled: 'pill-red',
       // Payment statuses
@@ -1965,6 +1967,50 @@
     const selectedCategory = editing?.category || catList[0]?.name || 'Cellphone';
     const sp = editing?.specs || {};
     const specDraft = Object.assign({}, sp);
+    let productColors = Array.isArray(editing?.colors)
+      ? editing.colors.map((c) => String(c || '').trim()).filter(Boolean)
+      : [];
+    const PRESET_COLORS = [
+      'Black',
+      'White',
+      'Silver',
+      'Gold',
+      'Yellow',
+      'Blue',
+      'Green',
+      'Purple',
+      'Pink',
+      'Red',
+    ];
+    const COLOR_SWATCH_MAP = {
+      black: '#1f2937',
+      white: '#f9fafb',
+      silver: '#cbd5e1',
+      gray: '#94a3b8',
+      grey: '#94a3b8',
+      'space gray': '#4b5563',
+      gold: '#d4af37',
+      yellow: '#facc15',
+      blue: '#2563eb',
+      navy: '#1e3a8a',
+      green: '#15803d',
+      purple: '#7e22ce',
+      lavender: '#c084fc',
+      pink: '#ec4899',
+      red: '#dc2626',
+      orange: '#f97316',
+      titanium: '#9ca3af',
+      midnight: '#111827',
+      starlight: '#f3f0e6',
+    };
+    const resolveColorHex = (name) => {
+      const lower = String(name || '').trim().toLowerCase();
+      if (COLOR_SWATCH_MAP[lower]) return COLOR_SWATCH_MAP[lower];
+      for (const [key, hex] of Object.entries(COLOR_SWATCH_MAP)) {
+        if (lower.includes(key)) return hex;
+      }
+      return '';
+    };
 
     const SPEC_TEMPLATES = {
       cellphone: [
@@ -1976,7 +2022,6 @@
         { key: 'battery', label: 'Battery', placeholder: 'e.g. 5,000 mAh' },
         { key: 'camera', label: 'Camera', placeholder: 'e.g. 50 MP Triple + 32 MP Selfie' },
         { key: 'color', label: 'Color', placeholder: 'e.g. Awesome Navy' },
-        { key: 'warranty', label: 'Warranty', placeholder: 'e.g. 1 year official warranty' },
       ],
       laptop: [
         { key: 'brand', label: 'Brand', placeholder: 'e.g. Lenovo' },
@@ -1988,7 +2033,6 @@
         { key: 'graphics', label: 'Graphics', placeholder: 'e.g. Intel UHD / RTX 4050' },
         { key: 'os', label: 'Operating System', placeholder: 'e.g. Windows 11 Home' },
         { key: 'battery', label: 'Battery', placeholder: 'e.g. 47 Wh (up to 8 hrs)' },
-        { key: 'warranty', label: 'Warranty', placeholder: 'e.g. 1 year service warranty' },
       ],
       airbuds: [
         { key: 'brand', label: 'Brand', placeholder: 'e.g. Apple / Soundcore' },
@@ -2000,7 +2044,6 @@
         { key: 'chargingPort', label: 'Charging Port', placeholder: 'e.g. USB-C / Wireless' },
         { key: 'waterResistance', label: 'Water Resistance', placeholder: 'e.g. IPX4 splash resistant' },
         { key: 'color', label: 'Color', placeholder: 'e.g. White' },
-        { key: 'warranty', label: 'Warranty', placeholder: 'e.g. 1 month store warranty' },
       ],
       charger: [
         { key: 'brand', label: 'Brand', placeholder: 'e.g. Anker / UGREEN' },
@@ -2011,7 +2054,6 @@
         { key: 'cableIncluded', label: 'Cable Included', placeholder: 'e.g. 1.5m USB-C to USB-C (100W)' },
         { key: 'compatibility', label: 'Compatibility', placeholder: 'e.g. Phones, Tablets, USB-C Laptops' },
         { key: 'color', label: 'Color', placeholder: 'e.g. Space Gray' },
-        { key: 'warranty', label: 'Warranty', placeholder: 'e.g. 3 months replacement' },
       ],
       powerbank: [
         { key: 'brand', label: 'Brand', placeholder: 'e.g. Romoss / Anker' },
@@ -2022,7 +2064,6 @@
         { key: 'inputPort', label: 'Input Port', placeholder: 'e.g. USB-C 18W Fast Recharge' },
         { key: 'weight', label: 'Weight', placeholder: 'e.g. 350 g' },
         { key: 'color', label: 'Color', placeholder: 'e.g. Matte Black' },
-        { key: 'warranty', label: 'Warranty', placeholder: 'e.g. 3 months warranty' },
       ],
       default: [
         { key: 'brand', label: 'Brand', placeholder: 'e.g. Brand name' },
@@ -2032,7 +2073,6 @@
         { key: 'dimensions', label: 'Dimensions', placeholder: 'e.g. 120 x 65 x 15 mm' },
         { key: 'weight', label: 'Weight', placeholder: 'e.g. 150 g' },
         { key: 'color', label: 'Color', placeholder: 'e.g. Black' },
-        { key: 'warranty', label: 'Warranty', placeholder: 'e.g. 1 month store warranty' },
       ],
     };
 
@@ -2164,6 +2204,33 @@
               </div>
 
               <div style="border-top:1px solid #e6f0ea;padding-top:14px">
+                <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap">
+                  <strong style="font-size:15px;color:var(--primary)">Available Colors</strong>
+                  <span style="font-size:11.5px;color:var(--ink-subtle)">Buyers can choose from these colors on the product page</span>
+                </div>
+                <div class="color-manager-input-row">
+                  <input
+                    id="ap-color-input"
+                    type="text"
+                    class="figma-input"
+                    placeholder="Type a color (e.g. Yellow, Midnight Black) and click Add"
+                  />
+                  <button type="button" id="ap-color-add-btn" class="btn-outline" style="height:40px;padding:0 16px;white-space:nowrap">
+                    + Add Color
+                  </button>
+                </div>
+                <div id="ap-colors-presets" class="color-manager-presets">
+                  ${PRESET_COLORS.map((c) => {
+                    const hex = resolveColorHex(c);
+                    return `<button type="button" class="color-preset-btn" data-preset-color="${UI.esc(c)}">${
+                      hex ? `<span class="color-swatch-dot" style="background:${hex}"></span>` : ''
+                    }${UI.esc(c)}</button>`;
+                  }).join('')}
+                </div>
+                <div id="ap-colors-list" class="color-manager-list"></div>
+              </div>
+
+              <div style="border-top:1px solid #e6f0ea;padding-top:14px">
                 <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap">
                   <strong style="font-size:15px;color:var(--primary)">Specifications</strong>
                   <span id="ap-spec-chip" class="chip" style="font-size:11.5px;padding:3px 10px">${UI.esc(selectedCategory)}</span>
@@ -2196,7 +2263,7 @@
       const template = resolveSpecTemplate(categoryName);
       const renderedKeys = new Set(template.map((f) => f.key));
       const extraExistingFields = Object.entries(sp)
-        .filter(([k, v]) => !renderedKeys.has(k) && String(v || '').trim() !== '')
+        .filter(([k, v]) => k !== 'warranty' && !renderedKeys.has(k) && String(v || '').trim() !== '')
         .map(([k]) => ({ key: k, label: formatFallbackSpecLabel(k), placeholder: '' }));
 
       const fields = template.concat(extraExistingFields);
@@ -2225,6 +2292,90 @@
     }
 
     renderSpecFields(selectedCategory);
+
+    function renderColorTags() {
+      const listEl = document.getElementById('ap-colors-list');
+      const presetWrap = document.getElementById('ap-colors-presets');
+      if (presetWrap) {
+        const lowerSet = new Set(productColors.map((c) => c.toLowerCase()));
+        presetWrap.querySelectorAll('[data-preset-color]').forEach((btn) => {
+          btn.classList.toggle('active', lowerSet.has(btn.dataset.presetColor.toLowerCase()));
+        });
+      }
+      if (!listEl) return;
+      if (productColors.length === 0) {
+        listEl.innerHTML =
+          '<span style="font-size:12px;color:var(--ink-subtle)">No color choices added yet (optional).</span>';
+        return;
+      }
+      listEl.innerHTML = productColors
+        .map((color, idx) => {
+          const hex = resolveColorHex(color);
+          return `
+            <span class="color-tag-pill">
+              ${hex ? `<span class="color-swatch-dot" style="background:${hex}"></span>` : ''}
+              <span>${UI.esc(color)}</span>
+              <button type="button" class="color-tag-remove" data-remove-color="${idx}" aria-label="Remove ${UI.esc(color)}">&times;</button>
+            </span>`;
+        })
+        .join('');
+
+      listEl.querySelectorAll('[data-remove-color]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.dataset.removeColor);
+          productColors.splice(idx, 1);
+          renderColorTags();
+        });
+      });
+    }
+
+    function addColorsFromString(raw) {
+      const parts = String(raw || '')
+        .split(',')
+        .map((s) => s.trim().slice(0, 40))
+        .filter(Boolean);
+      if (parts.length === 0) return;
+      const existingLower = new Set(productColors.map((c) => c.toLowerCase()));
+      for (const p of parts) {
+        if (productColors.length >= 20) break;
+        if (!existingLower.has(p.toLowerCase())) {
+          existingLower.add(p.toLowerCase());
+          productColors.push(p);
+        }
+      }
+      renderColorTags();
+    }
+
+    const colorInputEl = root.querySelector('#ap-color-input');
+    root.querySelector('#ap-color-add-btn')?.addEventListener('click', () => {
+      if (!colorInputEl) return;
+      addColorsFromString(colorInputEl.value);
+      colorInputEl.value = '';
+      colorInputEl.focus();
+    });
+
+    colorInputEl?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        addColorsFromString(colorInputEl.value);
+        colorInputEl.value = '';
+      }
+    });
+
+    root.querySelectorAll('[data-preset-color]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const val = btn.dataset.presetColor;
+        const idx = productColors.findIndex((c) => c.toLowerCase() === val.toLowerCase());
+        if (idx > -1) {
+          productColors.splice(idx, 1);
+          renderColorTags();
+        } else {
+          addColorsFromString(val);
+        }
+      });
+    });
+
+    renderColorTags();
 
     root.querySelector('#ap-category').addEventListener('change', (e) => {
       renderSpecFields(e.target.value);
@@ -2427,6 +2578,10 @@
         const val = String(input.value || '').trim();
         if (key && val) collectedSpecs[key] = val;
       });
+      if (colorInputEl && colorInputEl.value.trim()) {
+        addColorsFromString(colorInputEl.value);
+        colorInputEl.value = '';
+      }
       const payload = {
         name: String(fd.get('name') || '').trim(),
         category: fd.get('category'),
@@ -2437,6 +2592,7 @@
         visibilityStatus,
         image: mainImage,
         gallery: galleryImages.filter(Boolean),
+        colors: productColors,
         description: fd.get('description'),
         boxContents: fd.get('boxContents'),
         specs: collectedSpecs,
@@ -3423,8 +3579,9 @@
     if (Array.isArray(o?.items) && o.items.length > 0) {
       const first = o.items[0];
       const qty = Math.max(1, Number(first.qty ?? first.quantity) || 1);
-      if (o.items.length === 1) return `${first.name || 'Product'} × ${qty}`;
-      return `${first.name || 'Product'} × ${qty} + ${o.items.length - 1} more`;
+      const label = `${first.name || 'Product'}${first.color ? ` (${first.color})` : ''}`;
+      if (o.items.length === 1) return `${label} × ${qty}`;
+      return `${label} × ${qty} + ${o.items.length - 1} more`;
     }
     return String(o?.item || 'No items');
   }
@@ -3518,7 +3675,7 @@
             <div class="card-head" style="margin-bottom:0">
               <span class="chip">Recent orders</span>
               <div class="filter-pills">
-                ${['All', 'Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled']
+                ${['All', 'Pending', 'Processing', 'Shipped', 'Ready to Pickup', 'Completed', 'Delivered', 'Cancelled']
                   .map((tab) => `<button type="button" class="filter-pill ${uiState.filter === tab ? 'active' : ''}" data-of="${tab}">${tab}</button>`)
                   .join('')}
               </div>
@@ -3734,7 +3891,14 @@
       const phone = o.phone || o.mobile || 'Not provided';
       const shippingFee = o.shipping !== undefined ? Number(o.shipping) : Number(o.shippingFee || 0);
       const subtotal = o.subtotal !== undefined ? Number(o.subtotal) : Math.max(0, Number(o.total || 0) - shippingFee);
-      const warrantyStatus = o.status === 'Delivered' ? 'Active' : 'Starts on delivery';
+      const isPickupOrder = String(o.deliveryMethod || '').toLowerCase().includes('pickup');
+      const warrantyStatus = isPickupOrder
+        ? o.status === 'Completed' || o.status === 'Delivered'
+          ? 'Active'
+          : 'Starts on pickup'
+        : o.status === 'Delivered'
+          ? 'Active'
+          : 'Starts on delivery';
       const payStatus = o.paymentStatus === 'Paid' ? 'Paid' : 'Payment Pending';
 
       const itemsList =
@@ -3746,9 +3910,10 @@
         .map((it) => {
           const itemQty = Math.max(1, Number(it.qty ?? it.quantity) || 1);
           const lineTotal = (Number(it.price) || 0) * itemQty;
+          const colorSuffix = it.color ? ` (${UI.esc(it.color)})` : '';
           return `
             <div class="figma-cust-row">
-              <span class="figma-cust-label">${UI.esc(it.name || 'Product')} &times; ${itemQty}</span>
+              <span class="figma-cust-label">${UI.esc(it.name || 'Product')}${colorSuffix} &times; ${itemQty}</span>
               <span class="figma-cust-val">${UI.formatPeso(lineTotal)}</span>
             </div>`;
         })
@@ -3756,16 +3921,12 @@
 
       const proofUrl = o.proofOfPayment ? UI.mediaUrl(o.proofOfPayment) : '';
 
-      const nextStepMap = {
-        Pending: { next: 'Processing', label: 'Mark as Processing' },
-        Processing: { next: 'Shipped', label: 'Mark as Shipped' },
-        Shipped: { next: 'Delivered', label: 'Mark as Delivered' },
-        Delivered: { next: 'Delivered', label: 'Save Status' },
-        Cancelled: { next: 'Cancelled', label: 'Save Status' },
-      };
-      const nextAction = nextStepMap[o.status] || { next: 'Shipped', label: 'Mark as Shipped' };
-
-      const isPickupOrder = String(o.deliveryMethod || '').toLowerCase().includes('pickup');
+      const statusOptions = isPickupOrder
+        ? ['Pending', 'Processing', 'Ready to Pickup', 'Completed', 'Cancelled']
+        : ['Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled'];
+      if (o.status && !statusOptions.includes(o.status)) {
+        statusOptions.unshift(o.status);
+      }
 
       const printOrderSlip = (orderObj) => {
         let sheet = document.getElementById('nihaya-print-sheet');
@@ -3837,7 +3998,7 @@
                   const unit = Number(it.price) || 0;
                   return `
                     <tr>
-                      <td>${UI.esc(it.name || 'Product')}</td>
+                      <td>${UI.esc(it.name || 'Product')}${it.color ? ` (${UI.esc(it.color)})` : ''}</td>
                       <td class="num">${qty}</td>
                       <td class="num">${UI.formatPeso(unit)}</td>
                       <td class="num">${UI.formatPeso(unit * qty)}</td>
@@ -3998,7 +4159,7 @@
             <div class="figma-order-status-field">
               <label class="figma-order-status-label" for="figma-ord-status-select">UPDATE STATUS</label>
               <select id="figma-ord-status-select" class="figma-order-select">
-                ${['Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled']
+                ${statusOptions
                   .map((st) => `<option value="${st}" ${o.status === st ? 'selected' : ''}>${st}</option>`)
                   .join('')}
               </select>
@@ -4009,7 +4170,7 @@
                 <i data-lucide="printer"></i> Print Slip
               </button>
               <button type="button" class="btn-outline" data-modal-close>Close</button>
-              <button type="button" id="figma-ord-primary-btn" class="btn-solid">${nextAction.label}</button>
+              <button type="button" id="figma-ord-primary-btn" class="btn-solid">Done</button>
             </div>
           </div>
         `,
@@ -4022,19 +4183,6 @@
           courier: 'LBC',
           trackingNumber: trackingEl ? trackingEl.value.trim() : o.trackingNumber || '',
         };
-      };
-
-      const applyStatus = async (status, triggerBtn) => {
-        if (triggerBtn) UI.setButtonBusy(triggerBtn, true, 'Updating...');
-        try {
-          await orders.updateStatus(o.id, status, readTrackingDraft());
-          UI.toast(`Order #${o.id} updated to ${status}.`);
-          window.NIHAYA.app.refreshCurrentPage(true);
-          openOrderModal(o.id);
-        } catch (err) {
-          UI.toast(err.message || 'Failed to update order status.', 'error');
-          if (triggerBtn) UI.setButtonBusy(triggerBtn, false);
-        }
       };
 
       document.getElementById('figma-ord-save-tracking')?.addEventListener('click', async (e) => {
@@ -4073,13 +4221,39 @@
         });
       });
 
-      document.getElementById('figma-ord-status-select')?.addEventListener('change', (e) => {
-        applyStatus(e.target.value, null);
-      });
-
-      document.getElementById('figma-ord-primary-btn')?.addEventListener('click', (e) => {
+      document.getElementById('figma-ord-primary-btn')?.addEventListener('click', async (e) => {
         e.stopPropagation();
-        applyStatus(nextAction.next, e.currentTarget);
+        const btn = e.currentTarget;
+        const statusSelect = document.getElementById('figma-ord-status-select');
+        const nextStatus = statusSelect ? statusSelect.value : o.status;
+        const draft = readTrackingDraft();
+        const statusChanged = nextStatus !== o.status;
+        const trackingChanged = !isPickupOrder && draft.trackingNumber !== (o.trackingNumber || '');
+
+        if (!statusChanged && !trackingChanged) {
+          UI.closeModal();
+          return;
+        }
+
+        UI.setButtonBusy(btn, true, 'Saving...');
+        try {
+          if (statusChanged) {
+            await orders.updateStatus(o.id, nextStatus, draft);
+            UI.toast(`Order #${o.id} updated to ${nextStatus}.`);
+          } else if (trackingChanged) {
+            await orders.updateTracking(o.id, draft);
+            UI.toast(
+              draft.trackingNumber
+                ? `Saved LBC tracking #${draft.trackingNumber}.`
+                : 'LBC tracking number cleared.'
+            );
+          }
+          window.NIHAYA.app.refreshCurrentPage(true);
+          UI.closeModal();
+        } catch (err) {
+          UI.toast(err.message || 'Failed to save order changes.', 'error');
+          UI.setButtonBusy(btn, false);
+        }
       });
     } catch (err) {
       if (reqId !== activeOrderModalReqId) return;

@@ -550,6 +550,8 @@ ol {
   padding: 12px 16px;
   width: 100%;
   margin-top: auto;
+  position: relative;
+  z-index: 2;
 }
 
 .btn--added {
@@ -923,6 +925,15 @@ ol {
 }
 
 .form-group.has-error .form-input {
+  border-color: var(--color-danger);
+  box-shadow: 0 0 0 3px rgba(208, 24, 24, 0.12);
+}
+
+.checkout-section.has-error .form-error {
+  display: block;
+}
+
+.checkout-section.has-error .payment-option[data-payment] {
   border-color: var(--color-danger);
   box-shadow: 0 0 0 3px rgba(208, 24, 24, 0.12);
 }
@@ -2072,6 +2083,7 @@ ol {
   font-size: 15px;
   color: var(--color-text-muted);
   line-height: 1.6;
+  white-space: pre-line;
 }
 
 .product-detail__qty-label {
@@ -3392,6 +3404,8 @@ ol {
 .spotlight__desc {
   font-size: 13.5px;
   color: #cde4d6;
+  line-height: 1.5;
+  white-space: pre-line;
   margin-bottom: 10px;
 }
 
@@ -3683,11 +3697,14 @@ body[data-page="home"] .site-footer {
 
 .spotlight__thumb {
   width: 100%;
-  height: 128px;
+  height: 180px;
   border-radius: 12px;
-  object-fit: cover;
+  object-fit: contain;
+  object-position: center;
+  display: block;
+  padding: 10px;
   margin-bottom: 10px;
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.96);
 }
 
 .store-state-box {
@@ -3707,5 +3724,160 @@ body[data-page="home"] .site-footer {
 .store-state-box__desc {
   font-size: 15px;
   margin-bottom: 16px;
+}
+
+/* ---------- Product Color Choices (Product Detail & Cart) ---------- */
+.product-detail__colors {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.color-options-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.color-option-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border-radius: var(--radius-full);
+  border: 1.5px solid var(--color-border, #d5e2da);
+  background: var(--color-white);
+  color: var(--color-text-dark);
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.color-option-btn:hover {
+  border-color: var(--color-primary);
+  background: #f4faf6;
+}
+
+.color-option-btn--selected {
+  border-color: var(--color-primary);
+  background: #edf7f1;
+  color: var(--color-primary);
+  font-weight: 600;
+  box-shadow: 0 0 0 2px rgba(15, 107, 54, 0.15);
+}
+
+.color-option-dot {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.2);
+  flex-shrink: 0;
+}
+
+.product-detail__colors.has-error .form-error {
+  display: block;
+}
+
+.product-detail__colors.has-error .color-option-btn {
+  border-color: var(--color-danger);
+}
+
+.cart-item__color {
+  display: inline-block;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--color-primary);
+  margin-top: 2px;
+}
+
+/* ---------- Quick Color Picker Modal (Card Add to Cart) ---------- */
+.quick-color-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  background: rgba(18, 48, 31, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.quick-color-modal__box {
+  width: 100%;
+  max-width: 420px;
+  background: var(--color-white);
+  border-radius: var(--radius-2xl);
+  padding: 22px;
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.quick-color-modal__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.quick-color-modal__prod {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.quick-color-modal__img {
+  width: 56px;
+  height: 56px;
+  border-radius: 10px;
+  object-fit: contain;
+  background: var(--color-surface);
+  padding: 4px;
+  flex-shrink: 0;
+}
+
+.quick-color-modal__title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--color-text-dark);
+}
+
+.quick-color-modal__price {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-primary);
+  margin-top: 2px;
+}
+
+.quick-color-modal__close {
+  background: none;
+  border: none;
+  font-size: 24px;
+  line-height: 1;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  padding: 0 4px;
+}
+
+.quick-color-modal__body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.quick-color-modal__body.has-error .form-error {
+  display: block;
+}
+
+.quick-color-modal__body.has-error .color-option-btn {
+  border-color: var(--color-danger);
+}
+
+.quick-color-modal__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
 }
 
