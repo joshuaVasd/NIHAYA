@@ -1153,32 +1153,49 @@ function initQuantityControls() {
 function initRemoveButtons() {
   document.querySelectorAll(".cart-item__remove").forEach((btn) => {
     btn.onclick = () => {
+      if (btn.disabled) return;
       const cartItem = btn.closest(".cart-item");
       const cartKey = cartItem?.dataset.cartKey;
       const divider = cartItem?.nextElementSibling;
+      if (!cartItem) return;
 
-      if (cartItem) {
-        cartItem.style.transition = "opacity 0.3s, transform 0.3s";
-        cartItem.style.opacity = "0";
-        cartItem.style.transform = "translateX(-20px)";
-        setTimeout(() => {
-          const idx = AppState.cart.items.findIndex(
-            (i) => getCartItemKey(i.id, i.color) === cartKey,
-          );
-          if (idx > -1) {
-            AppState.cart.items.splice(idx, 1);
-            saveCart(AppState.cart.items);
-          }
-          cartItem.remove();
-          if (divider?.classList.contains("divider")) divider.remove();
-          updateOrderSummary();
-          updateCartCount(AppState.cart.items.length);
-          const countEl = document.querySelector(".title-row__subtitle");
-          if (countEl)
-            countEl.textContent = `${AppState.cart.items.length} items`;
-          checkEmptyCart();
-        }, 300);
+      btn.disabled = true;
+
+      const idx = AppState.cart.items.findIndex(
+        (i) => getCartItemKey(i.id, i.color) === cartKey,
+      );
+      if (idx > -1) {
+        AppState.cart.items.splice(idx, 1);
       }
+      AppState.cart.selectedIds = new Set(
+        AppState.cart.items
+          .filter((i) => i.selected)
+          .map((i) => getCartItemKey(i.id, i.color)),
+      );
+      saveCart(AppState.cart.items);
+
+      const remaining = AppState.cart.items.length;
+      updateOrderSummary();
+      updateCartCount(remaining);
+      const countEl = document.querySelector(".title-row__subtitle");
+      if (countEl) {
+        countEl.textContent = `${remaining} ${remaining === 1 ? "item" : "items"}`;
+      }
+      const selectAllLabel = document.querySelector(".select-all span");
+      if (selectAllLabel) {
+        selectAllLabel.textContent = `Select all (${remaining})`;
+      }
+
+      cartItem.style.transition = "opacity 0.25s, transform 0.25s";
+      cartItem.style.opacity = "0";
+      cartItem.style.transform = "translateX(-20px)";
+      setTimeout(() => {
+        cartItem.remove();
+        if (divider?.classList.contains("divider")) divider.remove();
+        if (AppState.cart.items.length === 0) {
+          window.location.href = "cart-empty.html";
+        }
+      }, 250);
     };
   });
 }
