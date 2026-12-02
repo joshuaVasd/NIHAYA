@@ -2583,6 +2583,9 @@ async function initHomePage() {
     try {
       const featured = await ProductService.getFeatured();
       if (!featured) {
+        spotlight.href = "shop.html";
+        const existingThumb = spotlight.querySelector(".spotlight__thumb");
+        if (existingThumb) existingThumb.remove();
         spotlight.querySelector(".spotlight__title").textContent = "New arrivals coming soon";
         spotlight.querySelector(".spotlight__title").classList.remove("skeleton-text");
         spotlight.querySelector(".spotlight__desc").textContent =

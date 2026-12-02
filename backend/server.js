@@ -1135,12 +1135,10 @@ async function handleApiRequest(req, res, parsedUrl) {
 
     if (method === 'GET' && pathname === '/api/public/products/featured') {
       const items = queryPublicProducts(new URLSearchParams());
-      if (items.length === 0) return sendJson(req, res, 200, null);
       const featured =
         items.find((p) => p.featured && p.inStock) ||
         items.find((p) => p.featured) ||
-        items.find((p) => p.inStock) ||
-        items[0];
+        null;
       return sendJson(req, res, 200, featured);
     }
 
