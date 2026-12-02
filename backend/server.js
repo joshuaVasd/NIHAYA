@@ -2437,10 +2437,99 @@ async function handleApiRequest(req, res, parsedUrl) {
           ? cleanText(body.trackingNumber, 80, 'LBC tracking number')
           : existing.tracking_number || '';
 
-      db.prepare(
-        'UPDATE orders SET status = ?, courier = ?, tracking_number = ?, updated_at = ? WHERE id = ?'
-      ).run(status, nextCourier, nextTracking, new Date().toISOString(), id);
-      const updatedRow = db.prepare('SELECT * FROM orders WHERE id = ?').get(id);
+      const wasCancelled = existing.status === 'Cancelled';
+      const willBeCancelled = status === 'Cancelled';
+      const now = new Date().toISOString();
+
+      const updatedRow = runInTransaction(() => {
+        if (wasCancelled !== willBeCancelled) {
+          let parsedItems = [];
+          try {
+            const raw = JSON.parse(existing.items_json || '[]');
+            if (Array.isArray(raw)) parsedItems = raw;
+          } catch {
+            parsedItems = [];
+          }
+
+          const qtyByProdId = new Map();
+          for (const item of parsedItems) {
+            const prodId = String(item?.productId || item?.id || '').trim();
+            const qty = Math.max(0, Math.floor(Number(item?.qty ?? item?.quantity) || 0));
+            if (prodId && qty > 0) {
+              qtyByProdId.set(prodId, (qtyByProdId.get(prodId) || 0) + qty);
+            }
+          }
+
+          const orderTotal = Math.max(0, Number(existing.total) || 0);
+
+          if (!wasCancelled && willBeCancelled) {
+            // Cancelling an active order: restore product stock, reverse sales, and adjust customer totals
+            for (const [prodId, qty] of qtyByProdId.entries()) {
+              db.prepare(
+                `UPDATE products
+                 SET stock = stock + ?,
+                     sales = MAX(0, sales - ?),
+                     visibility_status = CASE
+                       WHEN visibility_status = 'Out of Stock' AND show_on_website = 1 AND stock + ? > 0
+                         THEN 'Published'
+                       ELSE visibility_status
+                     END,
+                     updated_at = ?
+                 WHERE id = ?`
+              ).run(qty, qty, qty, now, prodId);
+            }
+
+            if (existing.email) {
+              db.prepare(
+                `UPDATE customers
+                 SET orders_count = MAX(0, orders_count - 1),
+                     total_spent = MAX(0, total_spent - ?),
+                     status = CASE WHEN orders_count - 1 <= 0 THEN 'Inactive' ELSE status END,
+                     updated_at = ?
+                 WHERE LOWER(email) = LOWER(?)`
+              ).run(orderTotal, now, existing.email);
+            }
+          } else if (wasCancelled && !willBeCancelled) {
+            // Re-activating a cancelled order: re-verify & deduct stock, restore sales & customer totals
+            for (const [prodId, qty] of qtyByProdId.entries()) {
+              const prodRow = db.prepare('SELECT id, name, stock FROM products WHERE id = ?').get(prodId);
+              if (!prodRow) continue;
+              const decRes = db
+                .prepare(
+                  `UPDATE products
+                   SET stock = stock - ?,
+                       sales = sales + ?,
+                       visibility_status = CASE WHEN stock - ? <= 0 THEN 'Out of Stock' ELSE visibility_status END,
+                       updated_at = ?
+                   WHERE id = ? AND stock >= ?`
+                )
+                .run(qty, qty, qty, now, prodId, qty);
+              if (!decRes || decRes.changes !== 1) {
+                throw new HttpError(
+                  409,
+                  `Insufficient stock for "${prodRow.name}" to reactivate this cancelled order (only ${prodRow.stock} available).`
+                );
+              }
+            }
+
+            if (existing.email) {
+              db.prepare(
+                `UPDATE customers
+                 SET orders_count = orders_count + 1,
+                     total_spent = total_spent + ?,
+                     status = CASE WHEN orders_count + 1 > 1 THEN 'Active' ELSE 'New' END,
+                     updated_at = ?
+                 WHERE LOWER(email) = LOWER(?)`
+              ).run(orderTotal, now, existing.email);
+            }
+          }
+        }
+
+        db.prepare(
+          'UPDATE orders SET status = ?, courier = ?, tracking_number = ?, updated_at = ? WHERE id = ?'
+        ).run(status, nextCourier, nextTracking, now, id);
+        return db.prepare('SELECT * FROM orders WHERE id = ?').get(id);
+      });
       const updatedOrder = serializeOrder(updatedRow);
       if (status !== existing.status && status !== 'Pending') {
         sendOrderStatusUpdateEmail({
