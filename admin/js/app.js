@@ -4404,7 +4404,7 @@
                 ${photo ? `<img src="${UI.esc(UI.mediaUrl(photo))}" alt="" />` : UI.esc(initial)}
               </div>
               <div>
-                <div style="font-size:16px;font-weight:700;color:var(--primary)">${UI.esc(displayName)}</div>
+                <div id="acct-display-name" style="font-size:16px;font-weight:700;color:var(--primary)">${UI.esc(displayName)}</div>
                 <div style="font-size:12.5px;color:var(--ink-subtle)">${UI.esc(profile?.role || 'Admin')}</div>
               </div>
               <label class="btn-outline" style="height:38px;padding:0 20px;font-size:13px;cursor:pointer">
@@ -4625,7 +4625,18 @@
       const btn = document.getElementById('acct-save-btn');
       UI.setButtonBusy(btn, true);
       try {
-        await account.updateProfile(payload);
+        const updated = await account.updateProfile(payload);
+        const nextName = updated?.fullName || payload.fullName || 'Admin';
+        const nextPhoto = updated?.photo ?? photo;
+        photo = nextPhoto;
+        const nameEl = document.getElementById('acct-display-name');
+        if (nameEl) nameEl.textContent = nextName;
+        const avatarBox = document.getElementById('acct-avatar-box');
+        if (avatarBox) {
+          avatarBox.innerHTML = nextPhoto
+            ? `<img src="${UI.esc(UI.mediaUrl(nextPhoto))}" alt="" />`
+            : UI.esc((nextName[0] || 'A').toUpperCase());
+        }
         UI.toast('Profile changes saved.');
         window.NIHAYA.app.syncShell();
       } catch (err) {
