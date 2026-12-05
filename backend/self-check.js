@@ -173,7 +173,39 @@ async function runTests() {
     // [SELF_CHECK] This assertion confirms missing CSRF tokens return HTTP 403 Forbidden.
     assert.equal(noCsrf.status, 403);
 
-    // 3. Categories CRUD + duplicate rename returns 409
+    // 3. Categories CRUD, default category icons, create-only image upload, and duplicate 409
+    // [SELF_CHECK] This request lists seeded categories to verify default categories carry default icons and no uploaded image.
+    const catListRes = await req('GET', '/api/categories', { useAuth: true });
+    // [SELF_CHECK] This assertion confirms listing categories returns HTTP 200.
+    assert.equal(catListRes.status, 200);
+    // [SELF_CHECK] This map defines the expected Lucide icon for each seeded default category.
+    const expectedDefaultIcons = {
+      'cat-cellphone': 'smartphone',
+      'cat-laptop': 'laptop',
+      'cat-airbuds': 'headphones',
+      'cat-charger': 'plug-zap',
+      'cat-powerbank': 'battery-charging',
+    };
+    // [SELF_CHECK] This loop confirms every seeded default category has isDefault true, its mapped icon, and an empty image.
+    for (const [defaultId, expectedIcon] of Object.entries(expectedDefaultIcons)) {
+      const found = catListRes.data.find((c) => c.id === defaultId);
+      assert.ok(found, `Expected default category ${defaultId} to be seeded`);
+      assert.equal(found.isDefault, true);
+      assert.equal(found.icon, expectedIcon);
+      assert.equal(found.image, '');
+    }
+
+    // [SELF_CHECK] This request updates a default category with an image payload to verify default categories keep their icon and reject image additions.
+    const defaultCatEdit = await req('PUT', '/api/categories/cat-cellphone', {
+      useAuth: true,
+      body: { name: 'Cellphone', image: TINY_PNG_DATA_URL, stockStatus: 'In stock', visibility: 'Visible in shop' },
+    });
+    // [SELF_CHECK] This assertion confirms editing a default category succeeds with HTTP 200.
+    assert.equal(defaultCatEdit.status, 200);
+    // [SELF_CHECK] This assertion confirms the default category still uses its default icon with no custom image.
+    assert.equal(defaultCatEdit.data.icon, 'smartphone');
+    assert.equal(defaultCatEdit.data.image, '');
+
     // [SELF_CHECK] This request creates a new Tablets category with a valid PNG image.
     const catCreate = await req('POST', '/api/categories', {
       useAuth: true,
@@ -181,8 +213,22 @@ async function runTests() {
     });
     // [SELF_CHECK] This assertion confirms creating a new category returns HTTP 201 Created.
     assert.equal(catCreate.status, 201);
-    // [SELF_CHECK] This line saves the new category ID for later duplicate and delete checks.
+    // [SELF_CHECK] This assertion confirms newly created categories are non-default and save the image uploaded at creation.
+    assert.equal(catCreate.data.isDefault, false);
+    assert.equal(catCreate.data.icon, '');
+    assert.match(catCreate.data.image, /^\/uploads\/cat-.*\.png$/);
+    // [SELF_CHECK] This line saves the new category ID for later duplicate, edit, and delete checks.
     const catId = catCreate.data.id;
+    const originalCatImage = catCreate.data.image;
+
+    // [SELF_CHECK] This request edits the custom category with an empty image payload to verify edits preserve the creation image.
+    const customCatEdit = await req('PUT', `/api/categories/${catId}`, {
+      useAuth: true,
+      body: { name: 'Tablets', image: '', stockStatus: 'In stock', visibility: 'Visible in shop' },
+    });
+    // [SELF_CHECK] This assertion confirms editing a custom category returns HTTP 200 and preserves its original image.
+    assert.equal(customCatEdit.status, 200);
+    assert.equal(customCatEdit.data.image, originalCatImage);
 
     // [SELF_CHECK] This request tries to create another category with the same name to verify duplicate protection.
     const dupCat = await req('POST', '/api/categories', {
