@@ -30,6 +30,25 @@ const ProdState = {
   categories: [],
 };
 
+const DEFAULT_CATEGORY_ICONS = Object.freeze({
+  'cat-cellphone': 'smartphone',
+  'cat-laptop': 'laptop',
+  'cat-airbuds': 'headphones',
+  'cat-charger': 'plug-zap',
+  'cat-powerbank': 'battery-charging',
+});
+
+function isDefaultCategory(cat) {
+  return Boolean(cat && (cat.isDefault || DEFAULT_CATEGORY_ICONS[cat.id]));
+}
+
+function getCategoryIcon(cat) {
+  if (!cat) return 'package';
+  if (cat.icon) return cat.icon;
+  if (DEFAULT_CATEGORY_ICONS[cat.id]) return DEFAULT_CATEGORY_ICONS[cat.id];
+  return 'package';
+}
+
 // ----------------------------------------------------------------------------
 // 1. CATEGORIES GRID VIEW (admin/products.html)
 // ----------------------------------------------------------------------------
@@ -86,11 +105,13 @@ async function renderCategoriesGrid(root, skipFetch = false) {
               <div class="card cat-card">
                 <div class="cat-preview" data-open-cat="${Admin.esc(cat.name)}">
                   ${
-                    cat.image
+                    !isDefaultCategory(cat) && cat.image
                       ? `<img class="cat-preview-img" src="${Admin.esc(Admin.mediaUrl(cat.image))}" alt="${Admin.esc(cat.name)}" />`
-                      : `<button type="button" class="cat-photo-empty" data-edit-cat="${Admin.esc(cat.id)}">
-                           <i data-lucide="image-plus"></i><span>Add picture</span>
-                         </button>`
+                      : `<div class="cat-default-icon" aria-hidden="true">
+                           <span class="cat-default-icon-badge">
+                             <i data-lucide="${Admin.esc(getCategoryIcon(cat))}"></i>
+                           </span>
+                         </div>`
                   }
                   <div class="cat-preview-tools">
                     <button type="button" class="cat-tool-btn" data-edit-cat="${Admin.esc(cat.id)}" title="Edit category"><i data-lucide="pencil"></i></button>
@@ -152,7 +173,7 @@ async function renderCategoriesGrid(root, skipFetch = false) {
 
   root.querySelectorAll('[data-open-cat]').forEach((el) => {
     el.addEventListener('click', (e) => {
-      if (e.target.closest('.cat-preview-tools') || e.target.closest('.cat-photo-empty')) return;
+      if (e.target.closest('.cat-preview-tools')) return;
       window.location.href = './products.html?view=all&category=' + encodeURIComponent(el.dataset.openCat);
     });
   });
@@ -194,10 +215,11 @@ function confirmDeleteCategory(cat, root, closeParentModal) {
   });
 }
 
-// [SEARCH: CATEGORY-MODAL] Opens the New / Manage Category modal with drag-and-drop image upload.
+// [SEARCH: CATEGORY-MODAL] Opens the New / Manage Category modal (image upload only when creating a new category).
 function openCategoryModal(catId, root) {
   const existing = catId ? ProdState.categories.find((c) => c.id === catId) : null;
-  let categoryImage = existing?.image || '';
+  const canAddImage = !existing;
+  let categoryImage = '';
 
   Admin.openModal({
     title: existing ? 'Manage Category' : 'New Category',
@@ -212,10 +234,14 @@ function openCategoryModal(catId, root) {
           <button type="button" class="modal-close" data-modal-close aria-label="Close category modal"><i data-lucide="x"></i></button>
         </div>
 
-        <div class="figma-order-status-field">
-          <label class="figma-order-status-label">CATEGORY PICTURE</label>
-          <div id="cat-upload-box" class="cat-upload-box"></div>
-        </div>
+        ${
+          canAddImage
+            ? `<div class="figma-order-status-field">
+                 <label class="figma-order-status-label">CATEGORY PICTURE</label>
+                 <div id="cat-upload-box" class="cat-upload-box"></div>
+               </div>`
+            : ''
+        }
 
         <div class="figma-order-status-field">
           <label class="figma-order-status-label" for="cat-name-input">CATEGORY NAME</label>
@@ -249,34 +275,36 @@ function openCategoryModal(catId, root) {
     `,
   });
 
-  const handleFile = (file) => Admin.readImageFile(file, (url) => { categoryImage = url; renderImageBox(); });
+  if (canAddImage) {
+    const handleFile = (file) => Admin.readImageFile(file, (url) => { categoryImage = url; renderImageBox(); });
 
-  function renderImageBox() {
-    const box = document.getElementById('cat-upload-box');
-    if (!box) return;
-    box.innerHTML = categoryImage
-      ? `
-        <img class="cat-upload-preview" src="${Admin.esc(Admin.mediaUrl(categoryImage))}" alt="Category preview" />
-        <div class="upload-preview-actions">
-          <label class="btn-solid" style="height:32px;padding:0 16px;font-size:12.5px;cursor:pointer">
-            Change Picture<input id="cat-img-input" type="file" accept="image/*" class="hidden" />
-          </label>
-          <button type="button" id="cat-img-remove" class="btn-outline" style="height:32px;padding:0 14px;font-size:12.5px">Remove</button>
-        </div>`
-      : `
-        <i data-lucide="image-plus" style="width:24px;height:24px;color:var(--primary)"></i>
-        <div style="font-size:12.5px;color:var(--ink-muted)">Drag &amp; drop a category picture here, or</div>
-        <label class="btn-solid" style="height:34px;padding:0 18px;font-size:12.5px;cursor:pointer">
-          Upload Picture<input id="cat-img-input" type="file" accept="image/*" class="hidden" />
-        </label>`;
+    function renderImageBox() {
+      const box = document.getElementById('cat-upload-box');
+      if (!box) return;
+      box.innerHTML = categoryImage
+        ? `
+          <img class="cat-upload-preview" src="${Admin.esc(Admin.mediaUrl(categoryImage))}" alt="Category preview" />
+          <div class="upload-preview-actions">
+            <label class="btn-solid" style="height:32px;padding:0 16px;font-size:12.5px;cursor:pointer">
+              Change Picture<input id="cat-img-input" type="file" accept="image/*" class="hidden" />
+            </label>
+            <button type="button" id="cat-img-remove" class="btn-outline" style="height:32px;padding:0 14px;font-size:12.5px">Remove</button>
+          </div>`
+        : `
+          <i data-lucide="image-plus" style="width:24px;height:24px;color:var(--primary)"></i>
+          <div style="font-size:12.5px;color:var(--ink-muted)">Drag &amp; drop a category picture here, or</div>
+          <label class="btn-solid" style="height:34px;padding:0 18px;font-size:12.5px;cursor:pointer">
+            Upload Picture<input id="cat-img-input" type="file" accept="image/*" class="hidden" />
+          </label>`;
 
-    document.getElementById('cat-img-input')?.addEventListener('change', (e) => handleFile(e.target.files?.[0]));
-    document.getElementById('cat-img-remove')?.addEventListener('click', () => { categoryImage = ''; renderImageBox(); });
-    Admin.refreshIcons();
+      document.getElementById('cat-img-input')?.addEventListener('change', (e) => handleFile(e.target.files?.[0]));
+      document.getElementById('cat-img-remove')?.addEventListener('click', () => { categoryImage = ''; renderImageBox(); });
+      Admin.refreshIcons();
+    }
+
+    Admin.bindDropzone(document.getElementById('cat-upload-box'), handleFile);
+    renderImageBox();
   }
-
-  Admin.bindDropzone(document.getElementById('cat-upload-box'), handleFile);
-  renderImageBox();
 
   document.getElementById('cat-delete-btn')?.addEventListener('click', () => confirmDeleteCategory(existing, root, true));
 
@@ -286,10 +314,10 @@ function openCategoryModal(catId, root) {
     const fd = new FormData(form);
     const payload = {
       name: String(fd.get('name') || '').trim(),
-      image: categoryImage,
       stockStatus: fd.get('stockStatus'),
       visibility: fd.get('visibility'),
     };
+    if (canAddImage) payload.image = categoryImage;
 
     const errors = {};
     if (Admin.isBlank(payload.name)) errors.name = 'Category name is required.';

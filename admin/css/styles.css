@@ -1054,31 +1054,39 @@ table.figma-table tbody tr:hover {
   display: block;
 }
 
-.cat-photo-empty {
+.cat-default-icon {
+  width: 100%;
+  height: 100%;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  color: var(--ink-muted);
-  font-size: 12.5px;
-  font-weight: 600;
-  padding: 10px 16px;
-  border-radius: 12px;
-  border: 1.5px dashed var(--border);
-  background: rgba(255, 255, 255, 0.7);
-  transition: background-color 0.14s ease, color 0.14s ease;
+  background: linear-gradient(135deg, var(--surface) 0%, var(--surface-mid) 100%);
 }
 
-.cat-photo-empty:hover {
-  background: var(--white);
+.cat-default-icon-badge {
+  width: 64px;
+  height: 64px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid var(--border-soft);
+  box-shadow: 0 6px 16px rgba(6, 54, 27, 0.08);
   color: var(--primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.16s ease, background-color 0.16s ease, color 0.16s ease;
 }
 
-.cat-photo-empty svg {
-  width: 22px;
-  height: 22px;
-  color: var(--primary);
+.cat-preview:hover .cat-default-icon-badge {
+  transform: translateY(-2px);
+  background: var(--primary);
+  color: var(--white);
+}
+
+.cat-default-icon-badge svg {
+  width: 30px;
+  height: 30px;
+  stroke-width: 1.9;
 }
 
 .cat-upload-box {
