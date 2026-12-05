@@ -26,6 +26,7 @@ const {
   persistGallery,
   deleteUploadIfUnused,
   runInTransaction,
+  isDefaultCategoryId,
   serializeCategory,
   serializeProduct,
 } = require('../db');
@@ -211,8 +212,8 @@ async function handleProductRoutes(req, res, method, pathname, parsedUrl) {
       // [ADMIN_CATEGORIES] Rejects the update with HTTP 400 if the visibility value is invalid.
       if (!ALLOWED_CATEGORY_VISIBILITY.has(visibility)) throw new HttpError(400, 'Invalid category visibility.');
 
-      // [ADMIN_CATEGORIES] Saves a newly uploaded category image if provided, or preserves the existing image path.
-      const image = body.image !== undefined ? persistUploadedFile(body.image, 'cat') : existing.image;
+      // [ADMIN_CATEGORIES] Keeps default categories image-free (they use default icons) and preserves existing custom category images since images are only added on creation.
+      const image = isDefaultCategoryId(id) ? '' : existing.image || '';
       // [ADMIN_CATEGORIES] Captures the current UTC timestamp for the updated_at columns.
       const now = new Date().toISOString();
 

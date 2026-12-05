@@ -925,16 +925,43 @@ function serializeAdmin(row) {
   };
 }
 
+// [ADMIN_CATEGORIES] Maps each seeded default category ID to its Lucide icon name so default categories render consistent icons instead of uploaded photos.
+const DEFAULT_CATEGORY_ICONS = Object.freeze({
+  'cat-cellphone': 'smartphone',
+  'cat-laptop': 'laptop',
+  'cat-airbuds': 'headphones',
+  'cat-charger': 'plug-zap',
+  'cat-powerbank': 'battery-charging',
+});
+
+// [ADMIN_CATEGORIES] Returns the default Lucide icon name for a seeded category ID, or an empty string for custom categories.
+function getDefaultCategoryIcon(categoryId) {
+  // [ADMIN_CATEGORIES] Looks up the category ID in the frozen default icon map safely.
+  return DEFAULT_CATEGORY_ICONS[String(categoryId || '').trim()] || '';
+}
+
+// [ADMIN_CATEGORIES] Checks whether a category ID belongs to one of the five seeded default store categories.
+function isDefaultCategoryId(categoryId) {
+  // [ADMIN_CATEGORIES] Returns true only when the ID has a registered default icon entry.
+  return Boolean(getDefaultCategoryIcon(categoryId));
+}
+
 // [ADMIN_CATEGORIES] Converts a database category row into a clean camelCase object for the admin panel and storefront navigation.
 function serializeCategory(row) {
   // [ADMIN_CATEGORIES] Returns null if no category row was provided.
   if (!row) return null;
-  // [ADMIN_CATEGORIES] Maps the category's identity, image, stock status, visibility, and timestamps into JSON.
+  // [ADMIN_CATEGORIES] Resolves the default Lucide icon name if this row is one of the seeded default categories.
+  const icon = getDefaultCategoryIcon(row.id);
+  // [ADMIN_CATEGORIES] Marks whether this category is a built-in default category that uses an icon instead of a custom uploaded photo.
+  const isDefault = Boolean(icon);
+  // [ADMIN_CATEGORIES] Maps the category's identity, icon, image, stock status, visibility, and timestamps into JSON.
   return {
     id: row.id,
     name: row.name,
     slug: row.slug,
-    image: row.image || '',
+    icon,
+    isDefault,
+    image: isDefault ? '' : row.image || '',
     stockStatus: row.stock_status || 'In stock',
     visibility: row.visibility || 'Visible in shop',
     createdAt: row.created_at,
@@ -1222,6 +1249,9 @@ module.exports = {
   deleteUploadIfUnused,
   runInTransaction,
   serializeAdmin,
+  DEFAULT_CATEGORY_ICONS,
+  getDefaultCategoryIcon,
+  isDefaultCategoryId,
   serializeCategory,
   serializeProduct,
   serializePublicProduct,
