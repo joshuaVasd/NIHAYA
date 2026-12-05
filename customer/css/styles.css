@@ -1,6 +1,23 @@
-/* [FILE: customer/css/styles.css] All visual styles for the NIHAYA Customer Storefront website. */
-/* QUICK CTRL+F: [FIND: COLORS AND FONTS] [FIND: NAVBAR] [FIND: SHOP AND PRODUCT CARDS] [FIND: CART] [FIND: CHECKOUT] [FIND: DELIVERY OR PICKUP] [FIND: QR PAYMENT] [FIND: ORDER CONFIRMATION] [FIND: PRODUCT DETAIL] [FIND: SEARCH PAGE] [FIND: HOMEPAGE] [FIND: CONTACT AND ABOUT] [FIND: MOBILE] [FIND: COLOR PICKER] [FIND: PROMO CODE BOX] */
-/* Connected to: all HTML pages inside customer/. */
+/* ============================================================================
+   FILE: customer/css/styles.css
+   WHAT IT DOES: Styles the entire Customer Storefront (homepage, shop catalog,
+                 product detail, shopping cart, 3-step QRPh checkout, tracking,
+                 about/services/contact pages, and mobile layout).
+   HOW TO SEARCH: Press Ctrl+F and search any [FEATURE: ...] tag below:
+     - [FEATURE: UI-SHARED]      Colors, cards, buttons, toasts, responsive layout
+     - [FEATURE: NAVIGATION]     Top navbar, Cart badge, mobile menu, site footer
+     - [FEATURE: HOMEPAGE]       Promo banner, hero, Featured Arrival spotlight
+     - [FEATURE: SHOP-FILTERS]   Search bar, category chips, product grid, filter modal
+     - [FEATURE: PRODUCT-DETAIL] Photo gallery, specs grid, stock badge
+     - [FEATURE: PRODUCT-COLORS] Color swatch buttons & quick color-picker modal
+     - [FEATURE: CART]           Cart items, checkboxes, quantity picker, empty cart
+     - [FEATURE: CHECKOUT]       Delivery vs Store Pickup cards, form validation
+     - [FEATURE: PROMO-CODE]     Promo code box, applied badge, discount row
+     - [FEATURE: QR-PAYMENT]     Step 3 QR card, countdown, lightbox, receipt upload
+     - [FEATURE: ORDER-TRACKING] Order confirmation & live status card
+     - [FEATURE: INQUIRIES]      Contact page map & inquiry form
+     - [FEATURE: STATIC-PAGES]   About Us & Warranty Services pages
+   ============================================================================ */
 
 *,
 *::before,
@@ -10,7 +27,7 @@
   box-sizing: border-box;
 }
 
-/* [FIND: COLORS AND FONTS] Styles: Brand green/cream palette, Inter font, spacing, radii, and shadows. Used in: all customer pages. */
+/* [FEATURE: UI-SHARED] Brand green/cream design tokens, typography, spacing, radii, shadows, and base resets. Connected: all customer/*.html */
 :root {
 
   --color-primary: #0f6b36;
@@ -96,7 +113,7 @@ ol {
   list-style: none;
 }
 
-/* [FIND: NAVBAR] Styles: Top navigation bar, brand logo, page links, cart badge, and mobile hamburger button. Used in: all customer pages. */
+/* [FEATURE: NAVIGATION] Sticky top navigation bar, logo, links, cart counter badge, and mobile menu toggle. Connected: all customer/*.html */
 .header {
   background: rgba(255, 255, 255, 0.72);
   backdrop-filter: blur(18px) saturate(180%);
@@ -211,6 +228,7 @@ ol {
   transform: translateY(-7px) rotate(-45deg);
 }
 
+/* [FEATURE: UI-SHARED] Shared page container, elevated content cards, title rows, and section dividers. Connected: all customer/*.html */
 .page-body {
   display: flex;
   flex-direction: column;
@@ -269,7 +287,7 @@ ol {
   flex-shrink: 0;
 }
 
-/* [FIND: SHOP AND PRODUCT CARDS] Styles: Shop search bar, filter/sort toolbar, category chips, and product card grid. Used in: customer/shop.html, index.html, search.html. */
+/* [FEATURE: SHOP-FILTERS] Shop search bar, filter/sort toolbar, category chips, and responsive product card grid. Connected: customer/shop.html | customer/index.html | customer/search.html */
 .toolbar {
   display: flex;
   gap: 12px;
@@ -498,7 +516,7 @@ ol {
   padding-top: 6px;
 }
 
-/* [FIND: BUTTONS AND PAGINATION] Styles: Primary/secondary buttons and shop pagination controls. Used in: all customer pages. */
+/* [FEATURE: UI-SHARED] Shared primary/secondary/add-to-cart buttons and catalog pagination controls. Connected: all customer/*.html */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -599,7 +617,7 @@ ol {
   background: #0b5a2d;
 }
 
-/* [FIND: CART] Styles: Shopping cart item rows, checkboxes, quantity controls, and right-hand order summary. Used in: customer/cart.html. */
+/* [FEATURE: CART] Shopping cart line items, checkboxes, quantity controls, and order summary sidebar. Connected: customer/cart.html | customer/checkout.html */
 .cart-content {
   display: flex;
   gap: 32px;
@@ -833,7 +851,7 @@ ol {
   white-space: nowrap;
 }
 
-/* [FIND: CHECKOUT] Styles: 3-step checkout layout, form inputs, progress bar, and toast notifications. Used in: customer/checkout.html. */
+/* [FEATURE: CHECKOUT] Checkout layout, form groups, validation states, and textareas. Connected: customer/checkout.html */
 .checkout-content {
   display: flex;
   gap: 32px;
@@ -938,6 +956,7 @@ ol {
   box-shadow: 0 0 0 3px rgba(15, 107, 54, 0.12);
 }
 
+/* [FEATURE: UI-SHARED] Slide-in toast notification container and states. Connected: all customer/*.html */
 .toast-container {
   position: fixed;
   bottom: 28px;
@@ -1037,7 +1056,7 @@ ol {
   box-shadow: 0 0 0 3px rgba(15, 107, 54, 0.12);
 }
 
-/* [FIND: PAYMENT OPTIONS] Styles: QRPh payment selection card on Checkout Step 2. Used in: customer/checkout.html. */
+/* [FEATURE: CHECKOUT] Payment method radio card styles on Checkout Step 2. Connected: customer/checkout.html */
 .payment-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -1145,7 +1164,7 @@ ol {
   color: var(--color-text-muted);
 }
 
-/* [FIND: DELIVERY OR PICKUP] Styles: Home Delivery vs Store Pickup toggle cards and pickup location box on Checkout Step 1. Used in: customer/checkout.html. */
+/* [FEATURE: CHECKOUT] Home Delivery vs. Store Pickup toggle cards and pickup location box on Checkout Step 2. Connected: customer/checkout.html */
 .fulfillment-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1234,7 +1253,7 @@ ol {
   }
 }
 
-/* [FIND: PROOF UPLOAD] Styles: Payment receipt file dropzone and image/PDF preview on Checkout Step 3. Used in: customer/checkout.html. */
+/* [FEATURE: QR-PAYMENT] Payment receipt upload dropzone, drag-and-drop states, and file preview on Checkout Step 3. Connected: customer/checkout.html */
 .proof-upload__header {
   display: flex;
   align-items: baseline;
@@ -1436,7 +1455,7 @@ ol {
   display: block;
 }
 
-/* [FIND: QR PAYMENT] Styles: Step 3 exact amount banner, countdown timer, QRPh card, Save QR button, and enlarged QR modal. Used in: customer/checkout.html. */
+/* [FEATURE: QR-PAYMENT] Checkout Step 3 exact-amount banner, countdown, QRPh card, Save QR actions, enlarged QR lightbox, and step progress bar. Connected: customer/checkout.html */
 .payment-amount-banner {
   display: flex;
   align-items: center;
@@ -1853,7 +1872,7 @@ ol {
   width: 100%;
 }
 
-/* [FIND: EMPTY CART] Styles: Empty shopping cart message card. Used in: customer/cart-empty.html. */
+/* [FEATURE: CART] Empty shopping cart state card. Connected: customer/cart-empty.html */
 .empty-cart {
   display: flex;
   flex-direction: column;
@@ -1900,7 +1919,7 @@ ol {
   color: var(--color-text-muted);
 }
 
-/* [FIND: ORDER CONFIRMATION] Styles: Live order tracking card and status steps after checkout. Used in: customer/order-confirmation.html. */
+/* [FEATURE: ORDER-TRACKING] Order confirmation and live order status tracking card. Connected: customer/order-confirmation.html */
 .confirmation {
   display: flex;
   flex-direction: column;
@@ -1982,7 +2001,7 @@ ol {
   font-weight: 600;
 }
 
-/* [FIND: PRODUCT DETAIL] Styles: Single product layout, image gallery, price, quantity, and Add to Cart / Buy Now buttons. Used in: customer/product-detail.html. */
+/* [FEATURE: PRODUCT-DETAIL] Single product layout, hero image, breadcrumb, pricing, description, and action buttons. Connected: customer/product-detail.html */
 .product-detail {
   display: flex;
   gap: 48px;
@@ -2113,7 +2132,7 @@ ol {
   color: var(--color-text-muted);
 }
 
-/* [FIND: SEARCH PAGE] Styles: Search input, Popular/Recent search chips, and Recommended Products grid. Used in: customer/search.html. */
+/* [FEATURE: SHOP-FILTERS] Search page input row, recent/popular search chips, and recommended products grid. Connected: customer/search.html */
 .search-page .card__inner {
   gap: 28px;
 }
@@ -2253,7 +2272,7 @@ ol {
   grid-column: 1 / -1;
 }
 
-/* [FIND: SERVICES PAGE] Styles: Store services cards and layout. Used in: customer/services.html. */
+/* [FEATURE: STATIC-PAGES] Warranty and store services policy banner, coverage cards, and reminder grid. Connected: customer/services.html */
 .services-panel {
   background: var(--color-surface);
   border-radius: var(--radius-3xl);
@@ -2417,7 +2436,7 @@ ol {
   color: var(--color-text-muted);
 }
 
-/* [FIND: MOBILE] Styles: Tablet and mobile responsive layouts for all customer pages. Used in: all customer pages. */
+/* [FEATURE: UI-SHARED] Tablet and mobile responsive breakpoints across storefront pages and mobile nav drawer. Connected: all customer/*.html */
 @media (max-width: 1024px) {
   .header {
     padding: 0 24px;
@@ -2690,7 +2709,7 @@ ol {
   }
 }
 
-/* [FIND: ABOUT PAGE] Styles: Brand story hero, history, and highlight cards. Used in: customer/about.html. */
+/* [FEATURE: STATIC-PAGES] About page hero, store photo frame, history callout, and highlight cards. Connected: customer/about.html */
 .about-card {
   background: var(--color-white);
   border: 1.5px solid var(--color-text-muted);
@@ -2839,7 +2858,7 @@ ol {
   min-width: 180px;
 }
 
-/* [FIND: CONTACT AND ABOUT] Styles: Store contact info, map, and Contact Us inquiry form. Used in: customer/contact.html. */
+/* [FEATURE: INQUIRIES] Contact page store details, embedded map, and customer inquiry form. Connected: customer/contact.html */
 .contact-card {
   background: var(--color-white);
   border: 1.5px solid var(--color-text-muted);
@@ -3016,7 +3035,7 @@ ol {
   }
 }
 
-/* [FIND: SHOP FILTER MODAL] Styles: Popup filter modal for price, brand, rating, and availability. Used in: customer/shop.html. */
+/* [FEATURE: SHOP-FILTERS] Popup filter modal for availability and max price filters. Connected: customer/shop.html */
 .filter-modal-overlay {
   position: fixed;
   inset: 0;
@@ -3058,7 +3077,7 @@ ol {
   justify-content: space-between;
 }
 
-/* [FIND: SITE FOOTER] Styles: Bottom dark-green footer with store links and contact info. Used in: all customer pages. */
+/* [FEATURE: NAVIGATION] Site footer with trust strip, brand info, navigation links, and Daet store details. Connected: all customer/*.html */
 .site-footer {
   background: var(--color-white);
   color: var(--color-text-dark);
@@ -3220,7 +3239,7 @@ ol {
   }
 }
 
-/* [FIND: HOMEPAGE] Styles: Homepage promo banner, featured arrival spotlight, category tiles, popular products, and Why NIHAYA section. Used in: customer/index.html. */
+/* [FEATURE: HOMEPAGE] Homepage promo banner, hero section, featured spotlight, category tiles, skeleton loader, and Why NIHAYA grid. Connected: customer/index.html */
 .home-card {
   padding: 0;
   overflow: hidden;
@@ -3612,7 +3631,7 @@ body[data-page="home"] .site-footer {
   }
 }
 
-/* [FIND: PRODUCT GALLERY AND SPECS] Styles: Product gallery thumbnails and technical specification grid. Used in: customer/product-detail.html. */
+/* [FEATURE: PRODUCT-DETAIL] Product gallery thumbnails, stock metadata, in-the-box callout, tech specs grid, and empty/error state box. Connected: customer/product-detail.html | customer/shop.html */
 .product-detail__media {
   display: flex;
   flex-direction: column;
@@ -3733,7 +3752,7 @@ body[data-page="home"] .site-footer {
   margin-bottom: 16px;
 }
 
-/* [FIND: COLOR PICKER] Styles: Color swatch selector pills on Product Detail and color badge in Cart/Checkout. Used in: customer/product-detail.html, cart.html, checkout.html. */
+/* [FEATURE: PRODUCT-COLORS] Color swatch selector pills on Product Detail and color/unavailable badges in Cart. Connected: customer/product-detail.html | customer/cart.html */
 .product-detail__colors {
   display: flex;
   flex-direction: column;
@@ -3820,7 +3839,7 @@ body[data-page="home"] .site-footer {
   pointer-events: none;
 }
 
-/* [FIND: QUICK COLOR MODAL] Styles: Popup color chooser when clicking Add to Cart on a multi-color product card. Used in: customer/shop.html, index.html, search.html. */
+/* [FEATURE: PRODUCT-COLORS] Quick color-picker modal triggered from multi-color product cards. Connected: customer/shop.html | customer/index.html | customer/search.html */
 .quick-color-modal {
   position: fixed;
   inset: 0;
@@ -3910,7 +3929,7 @@ body[data-page="home"] .site-footer {
   gap: 10px;
 }
 
-/* [FIND: PROMO CODE BOX] Styles: Promo code input, Apply/Remove button, and discount feedback inside Checkout Order Summary. Used in: customer/checkout.html. */
+/* [FEATURE: PROMO-CODE] Promo code input, Apply/Remove controls, applied badge, and discount row in Checkout summary. Connected: customer/checkout.html */
 .checkout-promo-box {
   display: flex;
   flex-direction: column;

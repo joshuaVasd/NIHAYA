@@ -1,7 +1,6 @@
 <!doctype html>
-<!-- [FILE: customer/cart-empty.html] Empty Cart page shown when the customer has no items in their cart. -->
-<!-- QUICK CTRL+F: [FIND: NAVBAR] [FIND: EMPTY CART MESSAGE] [FIND: FOOTER] -->
-<!-- Connected to: customer/js/app.js checkEmptyCart() and customer/shop.html. -->
+<!-- [FILE: customer/cart-empty.html] Empty cart state shown when the customer has no items in their cart. -->
+<!-- TAGS: [FEATURE: NAVIGATION] [FEATURE: CART] -->
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -17,7 +16,7 @@
   </head>
   <body data-page="cart-empty">
 
-    <!-- [FIND: NAVBAR] What it shows: Top store navigation bar (Home, Shop, Services, About, Contact, and Cart counter badge). Connected to: customer/js/app.js initNavigation() and updateCartCount(). -->
+    <!-- [FEATURE: NAVIGATION] Storefront top navbar and live cart counter badge. Connected: customer/js/shared.js -->
     <header class="header">
       <a href="index.html" class="header__logo">
         <img src="assets/images/nihaya-logo.png" alt="NIHAYA" />
@@ -37,7 +36,7 @@
       </nav>
     </header>
 
-    <!-- [FIND: EMPTY CART MESSAGE] What it shows: Friendly empty-cart notice with a Start Shopping link back to shop.html. -->
+    <!-- [FEATURE: CART] Empty cart notice with Continue Shopping link to shop.html. Connected: customer/js/cart.js -->
     <main class="empty-cart">
       <div class="empty-cart__card">
         <div class="empty-cart__icon">0</div>
@@ -47,7 +46,7 @@
       </div>
     </main>
 
-    <!-- [FIND: FOOTER] What it shows: Bottom site footer with quick links, category shortcuts, and store contact details. Connected to: customer/css/styles.css. -->
+    <!-- [FEATURE: NAVIGATION] Site footer with trust badges, quick links, and Daet showroom details. -->
     <footer class="site-footer">
       <div class="footer-trust">
         <div class="footer-trust__item">
@@ -155,8 +154,8 @@
       </div>
     </footer>
 
-    <!-- [FIND: CUSTOMER SCRIPT] What it does: Loads storefront JavaScript connecting this page to backend/server.js /api/public/*. Connected to: customer/js/app.js. -->
-    <script src="js/app.js"></script>
+    <script src="js/shared.js"></script>
+    <script src="js/cart.js"></script>
   </body>
 </html>
 

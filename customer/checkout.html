@@ -1,7 +1,6 @@
 <!doctype html>
-<!-- [FILE: customer/checkout.html] Customer 3-Step Checkout page: Step 1 Contact + Delivery/Pickup, Step 2 QRPh Payment Select, Step 3 Scan QRPh + Upload Proof + Place Order. -->
-<!-- QUICK CTRL+F: [FIND: NAVBAR] [FIND: CHECKOUT STEP 1] [FIND: DELIVERY OR PICKUP] [FIND: PAYMENT METHOD STEP 2] [FIND: ORDER SUMMARY AND PROMO] [FIND: QR PAYMENT STEP 3] [FIND: PROOF OF PAYMENT UPLOAD] [FIND: FOOTER] -->
-<!-- Connected to: customer/js/app.js initCheckoutFlow(), applyCheckoutPromoCode(), submitPaymentAndOrder(), and POST /api/public/orders. -->
+<!-- [FILE: customer/checkout.html] Three-step checkout: contact email, delivery or pickup + promo code, and QR Ph payment with proof upload. -->
+<!-- TAGS: [FEATURE: NAVIGATION] [FEATURE: CHECKOUT] [FEATURE: QR-PAYMENT] [FEATURE: PROMO-CODE] -->
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -17,7 +16,7 @@
   </head>
   <body data-page="checkout">
 
-    <!-- [FIND: NAVBAR] What it shows: Top store navigation bar (Home, Shop, Services, About, Contact, and Cart counter badge). Connected to: customer/js/app.js initNavigation() and updateCartCount(). -->
+    <!-- [FEATURE: NAVIGATION] Storefront top navbar and live cart counter badge. Connected: customer/js/shared.js -->
     <header class="header">
       <a href="index.html" class="header__logo">
         <img src="assets/images/nihaya-logo.png" alt="NIHAYA" />
@@ -39,6 +38,7 @@
 
     <main class="page-body">
 
+      <!-- [FEATURE: CHECKOUT] Step 1: Contact email address entry and validation. Connected: customer/js/checkout.js -->
       <div class="card card--small" id="checkout-step-1">
         <div class="card__inner">
 
@@ -128,7 +128,7 @@
 
           <div class="checkout-content">
 
-            <!-- [FIND: CHECKOUT STEP 1] What it shows: Customer contact info (name, email, phone) and shipping/pickup form. Connected to: customer/js/app.js validateCheckoutForm(). -->
+            <!-- [FEATURE: CHECKOUT] Step 2: Customer contact summary, delivery/pickup fields, and notes. Connected: customer/js/checkout.js -->
             <div class="checkout-form">
 
               <div
@@ -169,7 +169,7 @@
                 </button>
               </div>
 
-              <!-- [FIND: DELIVERY OR PICKUP] What it shows: Radio cards letting the buyer choose Home Delivery or Free Store Pickup (showing pickup address/hours). Connected to: customer/js/app.js initDeliveryOptions(). -->
+              <!-- [FEATURE: CHECKOUT] Fulfillment selector: LBC Delivery vs Free Store Pickup (Daet). Connected: customer/js/checkout.js -->
               <div class="checkout-section" id="fulfillment-method-section">
                 <h2 class="checkout-section__title">Fulfillment method</h2>
                 <div
@@ -316,7 +316,7 @@
                 </div>
               </div>
 
-              <!-- [FIND: PAYMENT METHOD STEP 2] What it shows: Payment method selection (QRPh) required before entering Step 3. Connected to: customer/js/app.js initPaymentOptions(). -->
+              <!-- [FEATURE: QR-PAYMENT] QR Ph / InstaPay payment method selection required before Step 3. Connected: customer/js/checkout.js -->
               <div class="checkout-section" id="payment-method-section">
                 <h2 class="checkout-section__title">Payment method *</h2>
                 <div
@@ -359,7 +359,7 @@
               </div>
             </div>
 
-            <!-- [FIND: ORDER SUMMARY AND PROMO] What it shows: Live ordered items, Promo Code input box, subtotal, promo discount, shipping fee, and grand total. Connected to: customer/js/app.js renderCheckoutSummary(). -->
+            <!-- [FEATURE: PROMO-CODE] Live order summary, promo code input, discount display, and grand total. Connected: customer/js/checkout.js | /api/public/promotions/validate -->
             <div class="order-summary">
               <h2 class="order-summary__title">Order Summary</h2>
               <p style="font-size: 14px; color: var(--color-text-muted)">
@@ -389,7 +389,7 @@
 
           <div class="divider"></div>
 
-          <!-- [FIND: QR PAYMENT STEP 3] What it shows: Exact amount to pay, 15-minute payment timer, QRPh code image, and Save QR button. Connected to: customer/js/app.js renderPaymentStep() and savePaymentQRCode(). -->
+          <!-- [FEATURE: QR-PAYMENT] Step 3: Exact amount banner, 15-minute timer, QR Ph code, and Save/Enlarge QR buttons. Connected: customer/js/checkout.js -->
           <div class="payment-amount-banner">
             <div>
               <span class="payment-amount-banner__label">Total Payment</span>
@@ -509,7 +509,7 @@
 
               <div class="divider"></div>
 
-              <!-- [FIND: PROOF OF PAYMENT UPLOAD] What it shows: Drag-and-drop receipt upload (PNG, JPG, WebP, or PDF), preview, and Place Order button. Connected to: customer/js/app.js initProofOfPayment() and submitPaymentAndOrder(). -->
+              <!-- [FEATURE: QR-PAYMENT] Proof of payment upload (PNG/JPG/WEBP/PDF), preview, and Confirm & Submit Order button. Connected: customer/js/checkout.js | /api/public/orders -->
               <div class="checkout-section" id="proof-of-payment-section">
                 <div class="proof-upload__header">
                   <h2 class="checkout-section__title">
@@ -612,6 +612,7 @@
       </div>
     </main>
 
+    <!-- [FEATURE: QR-PAYMENT] Enlarged QR Ph lightbox modal for scanning or saving the code. Connected: customer/js/checkout.js -->
     <div
       class="qr-modal-overlay"
       id="qr-lightbox-modal"
@@ -687,7 +688,7 @@
       </div>
     </div>
 
-    <!-- [FIND: FOOTER] What it shows: Bottom site footer with quick links, category shortcuts, and store contact details. Connected to: customer/css/styles.css. -->
+    <!-- [FEATURE: NAVIGATION] Site footer with trust badges, quick links, and Daet showroom details. -->
     <footer class="site-footer">
       <div class="footer-trust">
         <div class="footer-trust__item">
@@ -795,8 +796,8 @@
       </div>
     </footer>
 
-    <!-- [FIND: CUSTOMER SCRIPT] What it does: Loads storefront JavaScript connecting this page to backend/server.js /api/public/*. Connected to: customer/js/app.js. -->
-    <script src="js/app.js"></script>
+    <script src="js/shared.js"></script>
+    <script src="js/checkout.js"></script>
   </body>
 </html>
 

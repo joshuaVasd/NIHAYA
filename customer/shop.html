@@ -1,7 +1,6 @@
 <!doctype html>
-<!-- [FILE: customer/shop.html] Customer Shop catalog page with live search, category chips, sort dropdown, Filter modal, product cards, and pagination. -->
-<!-- QUICK CTRL+F: [FIND: NAVBAR] [FIND: SEARCH AND SORT] [FIND: CATEGORY CHIPS] [FIND: PRODUCT GRID] [FIND: PAGINATION] [FIND: FOOTER] -->
-<!-- Connected to: customer/js/app.js initShopPage(), applyShopFilters(), and /api/public/products. -->
+<!-- [FILE: customer/shop.html] Customer product catalog with live search, category chips, filter modal, sort dropdown, product grid, and pagination. -->
+<!-- TAGS: [FEATURE: NAVIGATION] [FEATURE: SHOP-FILTERS] -->
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -17,7 +16,7 @@
   </head>
   <body data-page="shop">
 
-    <!-- [FIND: NAVBAR] What it shows: Top store navigation bar (Home, Shop, Services, About, Contact, and Cart counter badge). Connected to: customer/js/app.js initNavigation() and updateCartCount(). -->
+    <!-- [FEATURE: NAVIGATION] Storefront top navbar and live cart counter badge. Connected: customer/js/shared.js -->
     <header class="header">
       <a href="index.html" class="header__logo">
         <img src="assets/images/nihaya-logo.png" alt="NIHAYA" />
@@ -46,7 +45,7 @@
 
           <div class="divider"></div>
 
-          <!-- [FIND: SEARCH AND SORT] What it shows: Live search input, Filter modal button, and Sort dropdown. Connected to: customer/js/app.js initSearch(), initFilterModal(), initSort(). -->
+          <!-- [FEATURE: SHOP-FILTERS] Live search input, Filter modal button, and sort dropdown. Connected: customer/js/shop.js | /api/public/products -->
           <div class="toolbar">
             <input
               type="text"
@@ -63,14 +62,14 @@
             </select>
           </div>
 
-          <!-- [FIND: CATEGORY CHIPS] What it shows: Clickable category filter pills populated from /api/public/categories. Connected to: customer/js/app.js initCategoryChips(). -->
+          <!-- [FEATURE: SHOP-FILTERS] Clickable category filter chips populated from backend. Connected: customer/js/shop.js | /api/public/categories -->
           <div class="categories" id="shop-categories">
             <button class="chip chip--active" data-category="all" type="button">
               All
             </button>
           </div>
 
-          <!-- [FIND: PRODUCT GRID] What it shows: Dynamic grid of visible product cards with price, rating, color options, and Add to Cart. Connected to: customer/js/app.js renderProductGrid(). -->
+          <!-- [FEATURE: SHOP-FILTERS] Filtered product cards grid with pricing, color options, and Add to Cart. Connected: customer/js/shop.js | /api/public/products -->
           <div class="products">
             <div class="product-row">
               <div class="product-card product-card--skeleton"></div>
@@ -80,13 +79,13 @@
             </div>
           </div>
 
-          <!-- [FIND: PAGINATION] What it shows: Page numbers for browsing multiple pages of products. Connected to: customer/js/app.js renderPagination(). -->
+          <!-- [FEATURE: SHOP-FILTERS] Catalog page navigation controls. Connected: customer/js/shop.js -->
           <div class="pagination"></div>
         </div>
       </div>
     </main>
 
-    <!-- [FIND: FOOTER] What it shows: Bottom site footer with quick links, category shortcuts, and store contact details. Connected to: customer/css/styles.css. -->
+    <!-- [FEATURE: NAVIGATION] Site footer with trust badges, quick links, and Daet showroom details. -->
     <footer class="site-footer">
       <div class="footer-trust">
         <div class="footer-trust__item">
@@ -189,8 +188,8 @@
         </div>
     </footer>
 
-    <!-- [FIND: CUSTOMER SCRIPT] What it does: Loads storefront JavaScript connecting this page to backend/server.js /api/public/*. Connected to: customer/js/app.js. -->
-    <script src="js/app.js"></script>
+    <script src="js/shared.js"></script>
+    <script src="js/shop.js"></script>
   </body>
 </html>
 

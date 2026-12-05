@@ -1,8 +1,20 @@
-/* [FILE: admin/css/styles.css] All visual styles for the NIHAYA Admin Dashboard and Admin Login pages. */
-/* QUICK CTRL+F: [FIND: THEME COLORS] [FIND: SIDEBAR AND TOPBAR] [FIND: HERO AND CARDS] [FIND: CHARTS] [FIND: BUTTONS AND TABLES] [FIND: STATUS BADGES] [FIND: PRODUCT FORMS] [FIND: MODALS] [FIND: LOGIN PAGES] [FIND: RESPONSIVE] [FIND: PRINT SLIP] [FIND: PRODUCT COLORS] */
-/* Connected to: all HTML pages inside admin/. */
+/* ============================================================================
+   FILE: admin/css/styles.css
+   WHAT IT DOES: Styles the entire Admin Dashboard (green/cream theme, sidebar,
+                 cards, tables, modals, auth screens, and printable receipt).
+   HOW TO SEARCH: Press Ctrl+F and search any [FEATURE: ...] tag below:
+     - [FEATURE: UI-SHARED]      Colors, cards, buttons, tables, modals, toasts
+     - [FEATURE: NAVIGATION]     Sidebar, topbar, profile menu, notification badges
+     - [FEATURE: DASHBOARD]      KPI cards, weekly orders bar chart, visitors grid
+     - [FEATURE: PRODUCTS-ADMIN] Category cards, stock bars, upload dropzones, gallery
+     - [FEATURE: PRODUCT-COLORS] Color presets, swatch dots, removable color tags
+     - [FEATURE: ORDERS-ADMIN]   LBC tracking editor & printable packing slip (@media print)
+     - [FEATURE: MARKETING]      Promo code rows & homepage banner preview
+     - [FEATURE: ACCOUNT]        Large admin profile avatar
+     - [FEATURE: AUTH]           Login, Forgot Password/Username & Reset Password cards
+   ============================================================================ */
 
-/* [FIND: THEME COLORS] Styles: Brand colors, fonts, shadows, and sidebar/topbar sizes. Used in: all admin pages. */
+/* [FEATURE: UI-SHARED] Theme custom properties, typography, surface tokens, and base element resets. Connected: admin/*.html */
 :root {
   --primary: #0f6b36;
   --primary-dark: #084a25;
@@ -73,7 +85,7 @@ button {
   display: none !important;
 }
 
-/* [FIND: SIDEBAR AND TOPBAR] Styles: Left green sidebar navigation and fixed layout shell. Used in: all protected admin pages. */
+/* [FEATURE: NAVIGATION] Fixed green sidebar layout, brand header, and vertical navigation container. Connected: admin/*.html */
 .app-shell {
   min-height: 100vh;
 }
@@ -118,7 +130,7 @@ button {
   gap: 20px;
 }
 
-/* [FIND: SIDEBAR BADGES] Styles: Red unread inquiry / pending order counters in the left sidebar. Used in: all protected admin pages. */
+/* [FEATURE: NAVIGATION] Sidebar navigation pills, active state highlight, and main content offset wrapper. Connected: admin/*.html */
 .nav-pill {
   height: 68px;
   padding: 0 28px;
@@ -160,7 +172,7 @@ button {
   background: linear-gradient(135deg, #e3efe7 0%, #c8ddd0 100%);
 }
 
-/* [FIND: TOP HEADER] Styles: Top white bar with page title, admin profile chip, and dropdown menu. Used in: all protected admin pages. */
+/* [FEATURE: NAVIGATION] Sticky white topbar, page title, admin profile chip, and account popover menu. Connected: admin/*.html */
 .topbar {
   position: sticky;
   top: 0;
@@ -331,7 +343,7 @@ button {
   background: var(--danger-bg);
 }
 
-/* [FIND: MAIN CONTENT AREA] Styles: Main scrollable container where admin/js/app.js renders each page. Used in: all protected admin pages. */
+/* [FEATURE: UI-SHARED] Centered scrollable page container and vertical stack spacing. Connected: admin/*.html */
 .page-root {
   flex: 1;
   min-width: 0;
@@ -352,7 +364,7 @@ button {
   min-width: 0;
 }
 
-/* [FIND: HERO AND CARDS] Styles: Deep green page hero banner at the top of each admin screen. Used in: dashboard, products, orders, customers, marketing, account. */
+/* [FEATURE: UI-SHARED] Page hero banner, search bar, and header action controls. Connected: admin/*.html */
 .hero-banner {
   border-radius: var(--radius-xl);
   background: linear-gradient(90deg, var(--banner-from) 0%, var(--banner-to) 100%);
@@ -422,7 +434,7 @@ button {
   outline: 2px solid var(--surface-dark);
 }
 
-/* [FIND: WHITE CARDS] Styles: Rounded white content panels and grids. Used in: all admin pages. */
+/* [FEATURE: UI-SHARED] White content cards, section chips, and responsive page grid layouts. Connected: admin/*.html */
 .card {
   background: var(--white);
   border-radius: var(--radius-xl);
@@ -542,7 +554,7 @@ button {
   flex-shrink: 0;
 }
 
-/* [FIND: KPI STAT CARDS] Styles: Summary metric cards (Total Orders, Pending, Delivered, Customers). Used in: products, orders, customers, marketing. */
+/* [FEATURE: DASHBOARD] KPI stat cards, revenue summary typography, and visitor metrics grid. Connected: admin/dashboard.html, admin/products.html, admin/orders.html, admin/customers.html, admin/marketing.html */
 .kpi-card {
   text-align: center;
   padding: 18px 20px 22px;
@@ -613,7 +625,7 @@ button {
   margin-top: 4px;
 }
 
-/* [FIND: CHARTS] Styles: Weekly Orders bar chart on the Dashboard. Used in: admin/dashboard.html. */
+/* [FEATURE: DASHBOARD] Weekly orders vertical bar chart and compact list rows. Connected: admin/dashboard.html */
 .weekly-bars {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
@@ -686,7 +698,7 @@ button {
   background: #f4faf6;
 }
 
-/* [FIND: BUTTONS AND TABLES] Styles: Solid, outline, and danger buttons plus filter pills. Used in: all admin pages. */
+/* [FEATURE: UI-SHARED] Button variants and status/category filter pills. Connected: admin/*.html */
 .btn-solid {
   display: inline-flex;
   align-items: center;
@@ -847,7 +859,7 @@ button {
   font-weight: 600;
 }
 
-/* [FIND: DATA TABLES] Styles: Horizontal scroll tables for products, orders, customers, and inquiries. Used in: admin/products.html, orders.html, customers.html. */
+/* [FEATURE: UI-SHARED] Horizontally scrollable data tables, sortable headers, and avatar name cells. Connected: admin/products.html, admin/orders.html, admin/customers.html, admin/marketing.html */
 .table-scroll {
   width: 100%;
   max-width: 100%;
@@ -937,7 +949,7 @@ table.figma-table tbody tr:hover {
   font-weight: 500;
 }
 
-/* [FIND: STATUS BADGES] Styles: Colored badges for order, payment, stock, visibility, and inquiry statuses. Used in: all admin tables and modals. */
+/* [FEATURE: UI-SHARED] Colored status pills and interactive payment verification controls. Connected: admin/*.html */
 .status-pill {
   display: inline-flex;
   align-items: center;
@@ -1015,7 +1027,7 @@ table.figma-table tbody tr:hover {
   color: var(--white);
 }
 
-/* [FIND: CATEGORY CARDS] Styles: Category grid cards on Products > Categories tab. Used in: admin/products.html. */
+/* [FEATURE: PRODUCTS-ADMIN] Category grid cards, image upload box, stock breakdown bar, and add-category tile. Connected: admin/products.html */
 .cat-card {
   display: flex;
   flex-direction: column;
@@ -1042,31 +1054,39 @@ table.figma-table tbody tr:hover {
   display: block;
 }
 
-.cat-photo-empty {
+.cat-default-icon {
+  width: 100%;
+  height: 100%;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  color: var(--ink-muted);
-  font-size: 12.5px;
-  font-weight: 600;
-  padding: 10px 16px;
-  border-radius: 12px;
-  border: 1.5px dashed var(--border);
-  background: rgba(255, 255, 255, 0.7);
-  transition: background-color 0.14s ease, color 0.14s ease;
+  background: linear-gradient(135deg, var(--surface) 0%, var(--surface-mid) 100%);
 }
 
-.cat-photo-empty:hover {
-  background: var(--white);
+.cat-default-icon-badge {
+  width: 64px;
+  height: 64px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid var(--border-soft);
+  box-shadow: 0 6px 16px rgba(6, 54, 27, 0.08);
   color: var(--primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.16s ease, background-color 0.16s ease, color 0.16s ease;
 }
 
-.cat-photo-empty svg {
-  width: 22px;
-  height: 22px;
-  color: var(--primary);
+.cat-preview:hover .cat-default-icon-badge {
+  transform: translateY(-2px);
+  background: var(--primary);
+  color: var(--white);
+}
+
+.cat-default-icon-badge svg {
+  width: 30px;
+  height: 30px;
+  stroke-width: 1.9;
 }
 
 .cat-upload-box {
@@ -1225,7 +1245,7 @@ table.figma-table tbody tr:hover {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
 }
 
-/* [FIND: PRODUCT FORMS] Styles: Form labels, inputs, image upload dropzones, and switches. Used in: admin/add-product.html and modals. */
+/* [FEATURE: PRODUCTS-ADMIN] Form controls, drag-and-drop image uploaders, gallery slots, and toggle switches. Connected: admin/add-product.html, admin/my-account.html */
 .field-label {
   display: block;
   font-size: 11px;
@@ -1384,7 +1404,7 @@ table.figma-table tbody tr:hover {
   transform: translateX(18px);
 }
 
-/* [FIND: MARKETING STYLES] Styles: Promo code rows and hero banner preview on Admin Marketing. Used in: admin/marketing.html. */
+/* [FEATURE: MARKETING] Active promotion rows, coupon code chips, and homepage banner preview card. Connected: admin/marketing.html */
 .promo-row {
   background: var(--surface);
   border-radius: 14px;
@@ -1426,7 +1446,7 @@ table.figma-table tbody tr:hover {
   color: #cfe5d8;
 }
 
-/* [FIND: ACCOUNT PROFILE STYLES] Styles: Large avatar circle and My Account settings cards. Used in: admin/my-account.html. */
+/* [FEATURE: ACCOUNT] Large admin profile avatar circle on My Account. Connected: admin/my-account.html */
 .account-avatar-lg {
   width: 60px;
   height: 60px;
@@ -1448,7 +1468,7 @@ table.figma-table tbody tr:hover {
   object-fit: cover;
 }
 
-/* [FIND: MODALS] Styles: Popup modal overlay, Customer/Order detail layouts, confirm dialog, and toasts. Used in: all admin pages. */
+/* [FEATURE: UI-SHARED] Modal overlays, customer/order detail modal layouts, confirm dialog, and toast notifications. Connected: admin/*.html */
 .modal-overlay {
   position: fixed;
   inset: 0;
@@ -1778,7 +1798,7 @@ table.figma-table tbody tr:hover {
   color: var(--ink-subtle);
 }
 
-/* [FIND: LOGIN PAGES] Styles: Centered card layout for Login, Forgot Password, Forgot Username, and Reset Password. Used in: admin/login.html and auth pages. */
+/* [FEATURE: AUTH] Centered card layout and form styling for login and account recovery pages. Connected: admin/login.html, admin/forgot-password.html, admin/forgot-username.html, admin/reset-password.html */
 body.auth-page {
   min-height: 100vh;
   background: linear-gradient(135deg, #e3efe7 0%, #c8ddd0 100%);
@@ -1895,7 +1915,7 @@ body.auth-page {
   line-height: 1.45;
 }
 
-/* [FIND: LOADING AND EMPTY STATES] Styles: Loading spinners, error states, and empty-table messages. Used in: all admin pages. */
+/* [FEATURE: UI-SHARED] Loading spinner, empty/error states, form validation messages, and mobile drawer controls. Connected: admin/*.html */
 .state-card {
   padding: 56px 24px;
   display: flex;
@@ -2047,7 +2067,7 @@ body.auth-page {
   }
 }
 
-/* [FIND: RESPONSIVE] Styles: Tablet and mobile responsive rules plus slide-out sidebar drawer. Used in: all admin pages. */
+/* [FEATURE: UI-SHARED] Tablet and mobile responsive breakpoints and slide-out sidebar drawer. Connected: admin/*.html */
 @media (max-width: 1024px) {
   .mobile-only {
     display: inline-flex;
@@ -2346,12 +2366,12 @@ body.auth-page {
   }
 }
 
-/* [FIND: AUTH FLASH GUARD] Styles: Hides protected admin pages until session check passes so unauthorized users never see a flash of data. Used in: all protected admin pages. */
+/* [FEATURE: AUTH] Hides protected admin shell until session verification completes to prevent unauthenticated flash. Connected: admin/*.html */
 body[data-page]:not(.auth-ready) #app-shell {
   display: none;
 }
 
-/* [FIND: PRODUCT VISIBILITY CONTROLS] Styles: Storefront visibility status panel and Show on Website toggles. Used in: admin/add-product.html and admin/products.html. */
+/* [FEATURE: PRODUCTS-ADMIN] Storefront visibility panel, inline visibility dropdowns, and modal refinements. Connected: admin/add-product.html, admin/products.html, admin/orders.html */
 .visibility-panel {
   background: var(--surface-soft, #f4faf6);
   border: 1px solid #d7e8de;
@@ -2415,7 +2435,7 @@ body[data-page]:not(.auth-ready) #app-shell {
   border-color: #fecaca;
 }
 
-/* [FIND: TABLE PAGINATION] Styles: Page number buttons and sortable column headers. Used in: admin tables. */
+/* [FEATURE: UI-SHARED] Table pagination buttons, sort indicators, stacked filter toolbars, and hero outline buttons. Connected: admin/products.html, admin/orders.html, admin/customers.html */
 .table-pagination {
   display: flex;
   align-items: center;
@@ -2543,6 +2563,7 @@ select:disabled {
   height: 15px;
 }
 
+/* [FEATURE: ORDERS-ADMIN] LBC tracking number editor card and Print Slip button inside the Order modal. Connected: admin/orders.html */
 .tracking-editor-card {
   margin-top: 8px;
   padding: 12px;
@@ -2620,7 +2641,7 @@ select:disabled {
   }
 }
 
-/* [FIND: PRINT SLIP] Styles: Printable Order Receipt and Packing Slip layout triggered from Order Modal. Used in: admin/orders.html. */
+/* [FEATURE: ORDERS-ADMIN] Printable order receipt and packing slip layout triggered from the Order modal. Connected: admin/orders.html */
 #nihaya-print-sheet {
   display: none;
 }
@@ -2763,6 +2784,7 @@ select:disabled {
   }
 }
 
+/* [FEATURE: NAVIGATION] Sidebar amber notification badges and bottom storefront link. Connected: admin/*.html */
 .nav-pill {
   position: relative;
 }
@@ -2826,7 +2848,7 @@ select:disabled {
   color: #ffffff;
 }
 
-/* [FIND: PRODUCT COLORS] Styles: Color chip tags and Add Color input in Add/Edit Product. Used in: admin/add-product.html. */
+/* [FEATURE: PRODUCT-COLORS] Color preset buttons, swatch dots, and removable color tag pills in the product editor. Connected: admin/add-product.html */
 .color-manager-input-row {
   display: flex;
   gap: 8px;

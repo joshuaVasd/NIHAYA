@@ -1,7 +1,6 @@
 <!doctype html>
-<!-- [FILE: customer/cart.html] Shopping Cart page: selectable cart items, color tags, quantity +/- controls, remove button, and Order Summary. -->
-<!-- QUICK CTRL+F: [FIND: NAVBAR] [FIND: CART ITEMS LIST] [FIND: CART SUMMARY] [FIND: FOOTER] -->
-<!-- Connected to: customer/js/app.js renderCartPage(), syncCartWithLiveProducts(), and customer/checkout.html. -->
+<!-- [FILE: customer/cart.html] Shopping cart page with selectable items, color tags, quantity controls, and order summary. -->
+<!-- TAGS: [FEATURE: NAVIGATION] [FEATURE: CART] -->
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -17,7 +16,7 @@
   </head>
   <body data-page="cart">
 
-    <!-- [FIND: NAVBAR] What it shows: Top store navigation bar (Home, Shop, Services, About, Contact, and Cart counter badge). Connected to: customer/js/app.js initNavigation() and updateCartCount(). -->
+    <!-- [FEATURE: NAVIGATION] Storefront top navbar and live cart counter badge. Connected: customer/js/shared.js -->
     <header class="header">
       <a href="index.html" class="header__logo">
         <img src="assets/images/nihaya-logo.png" alt="NIHAYA" />
@@ -50,10 +49,10 @@
 
           <div class="cart-content">
 
-            <!-- [FIND: CART ITEMS LIST] What it shows: Dynamic list of items stored in localStorage cart (synced with live backend prices and stock). Connected to: customer/js/app.js renderCartPage(). -->
+            <!-- [FEATURE: CART] Selectable cart items synced with live prices and stock. Connected: customer/js/cart.js | /api/public/products -->
             <div class="cart-items"></div>
 
-            <!-- [FIND: CART SUMMARY] What it shows: Live subtotal, shipping fee (with Free Pickup hint), total, and Proceed to Checkout button. Connected to: customer/js/app.js updateOrderSummary(). -->
+            <!-- [FEATURE: CART] Selected item count, subtotal, shipping fee, total, and Checkout CTA. Connected: customer/js/cart.js -->
             <div class="order-summary">
               <h2 class="order-summary__title">Order Summary</h2>
               <div class="order-summary__row">
@@ -93,7 +92,7 @@
       </div>
     </main>
 
-    <!-- [FIND: FOOTER] What it shows: Bottom site footer with quick links, category shortcuts, and store contact details. Connected to: customer/css/styles.css. -->
+    <!-- [FEATURE: NAVIGATION] Site footer with trust badges, quick links, and Daet showroom details. -->
     <footer class="site-footer">
       <div class="footer-trust">
         <div class="footer-trust__item">
@@ -201,8 +200,8 @@
       </div>
     </footer>
 
-    <!-- [FIND: CUSTOMER SCRIPT] What it does: Loads storefront JavaScript connecting this page to backend/server.js /api/public/*. Connected to: customer/js/app.js. -->
-    <script src="js/app.js"></script>
+    <script src="js/shared.js"></script>
+    <script src="js/cart.js"></script>
   </body>
 </html>
 

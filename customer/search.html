@@ -1,7 +1,6 @@
 <!doctype html>
-<!-- [FILE: customer/search.html] Dedicated Search page with Popular Searches shortcuts, Recent Searches history, and Recommended Products. -->
-<!-- QUICK CTRL+F: [FIND: NAVBAR] [FIND: SEARCH INPUT] [FIND: POPULAR SEARCHES] [FIND: FOOTER] -->
-<!-- Connected to: customer/js/app.js initSearchPage() and loadSearchRecommendations(). -->
+<!-- [FILE: customer/search.html] Dedicated search page with keyword input, recent searches, popular categories, and recommended products. -->
+<!-- TAGS: [FEATURE: NAVIGATION] [FEATURE: SHOP-FILTERS] -->
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -17,7 +16,7 @@
   </head>
   <body data-page="search">
 
-    <!-- [FIND: NAVBAR] What it shows: Top store navigation bar (Home, Shop, Services, About, Contact, and Cart counter badge). Connected to: customer/js/app.js initNavigation() and updateCartCount(). -->
+    <!-- [FEATURE: NAVIGATION] Storefront top navbar and live cart counter badge. Connected: customer/js/shared.js -->
     <header class="header">
       <a href="index.html" class="header__logo">
         <img src="assets/images/nihaya-logo.png" alt="NIHAYA" />
@@ -47,7 +46,7 @@
             </p>
           </div>
 
-          <!-- [FIND: SEARCH INPUT] What it shows: Main keyword search box that redirects to shop.html?q=... Connected to: customer/js/app.js initSearchPage(). -->
+          <!-- [FEATURE: SHOP-FILTERS] Keyword search input redirecting to filtered shop catalog. Connected: customer/js/shop.js -->
           <div class="search-row">
             <input
               type="text"
@@ -60,6 +59,7 @@
             </button>
           </div>
 
+          <!-- [FEATURE: SHOP-FILTERS] Saved recent search history chips with clear action. Connected: customer/js/shop.js -->
           <div class="recent-searches">
             <div class="recent-searches__header">
               <h2 class="recent-searches__title">Recent searches</h2>
@@ -83,7 +83,7 @@
           <div class="popular-searches">
             <h2 class="popular-searches__title">Popular searches</h2>
 
-            <!-- [FIND: POPULAR SEARCHES] What it shows: Quick-click Popular Search chips that navigate to filtered shop results. Connected to: customer/js/app.js initSearchPage(). -->
+            <!-- [FEATURE: SHOP-FILTERS] Quick category filter chips linking to shop results. Connected: customer/js/shop.js -->
             <div class="categories">
               <button class="chip" data-category="cellphone" type="button">
                 Cellphones
@@ -103,6 +103,7 @@
             </div>
           </div>
 
+          <!-- [FEATURE: SHOP-FILTERS] Recommended products grid loaded from live catalog. Connected: customer/js/shop.js | /api/public/products -->
           <div class="recommended">
             <div class="recommended__heading">
               <h2 class="recommended__title">Recommended for you</h2>
@@ -121,7 +122,7 @@
       </div>
     </main>
 
-    <!-- [FIND: FOOTER] What it shows: Bottom site footer with quick links, category shortcuts, and store contact details. Connected to: customer/css/styles.css. -->
+    <!-- [FEATURE: NAVIGATION] Site footer with trust badges, quick links, and Daet showroom details. -->
     <footer class="site-footer">
       <div class="footer-trust">
         <div class="footer-trust__item">
@@ -229,8 +230,8 @@
       </div>
     </footer>
 
-    <!-- [FIND: CUSTOMER SCRIPT] What it does: Loads storefront JavaScript connecting this page to backend/server.js /api/public/*. Connected to: customer/js/app.js. -->
-    <script src="js/app.js"></script>
+    <script src="js/shared.js"></script>
+    <script src="js/shop.js"></script>
   </body>
 </html>
 

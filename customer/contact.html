@@ -1,7 +1,6 @@
 <!doctype html>
-<!-- [FILE: customer/contact.html] Contact Us page: store address, hours, map, and live Customer Inquiry form. -->
-<!-- QUICK CTRL+F: [FIND: NAVBAR] [FIND: STORE CONTACT INFO] [FIND: CONTACT INQUIRY FORM] [FIND: FOOTER] -->
-<!-- Connected to: customer/js/app.js initContactPage(), POST /api/public/inquiries, and admin/customers.html Inquiries tab. -->
+<!-- [FILE: customer/contact.html] Contact page with Daet store details, embedded map, and customer inquiry form. -->
+<!-- TAGS: [FEATURE: NAVIGATION] [FEATURE: STATIC-PAGES] [FEATURE: INQUIRIES] -->
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -17,7 +16,7 @@
   </head>
   <body data-page="contact">
 
-    <!-- [FIND: NAVBAR] What it shows: Top store navigation bar (Home, Shop, Services, About, Contact, and Cart counter badge). Connected to: customer/js/app.js initNavigation() and updateCartCount(). -->
+    <!-- [FEATURE: NAVIGATION] Storefront top navbar and live cart counter badge. Connected: customer/js/shared.js -->
     <header class="header">
       <a href="index.html" class="header__logo">
         <img src="assets/images/nihaya-logo.png" alt="NIHAYA" />
@@ -51,7 +50,7 @@
           <div class="contact-box">
             <h2 class="contact-box__title">Visit the shop</h2>
 
-            <!-- [FIND: STORE CONTACT INFO] What it shows: Store address, phone, email, business hours, and embedded map. -->
+            <!-- [FEATURE: STATIC-PAGES] Daet showroom address, business hours, mobile number, socials, and Google Map. -->
             <div class="contact-details">
               <div class="contact-detail-row">
                 <strong>Address:</strong>
@@ -88,7 +87,7 @@
           <div class="contact-box">
             <h2 class="contact-box__title">Send an inquiry</h2>
 
-            <!-- [FIND: CONTACT INQUIRY FORM] What it shows: Customer message form that saves into SQLite inquiries table for Admin to reply. Connected to: POST /api/public/inquiries. -->
+            <!-- [FEATURE: INQUIRIES] Customer inquiry form saving messages to SQLite for admin review. Connected: customer/js/contact.js | /api/public/inquiries -->
             <form class="inquiry-form" id="contact-inquiry-form">
               <div class="inquiry-group">
                 <label class="inquiry-label" for="contact-name">Name *</label>
@@ -132,7 +131,7 @@
       </div>
     </main>
 
-    <!-- [FIND: FOOTER] What it shows: Bottom site footer with quick links, category shortcuts, and store contact details. Connected to: customer/css/styles.css. -->
+    <!-- [FEATURE: NAVIGATION] Site footer with trust badges, quick links, and Daet showroom details. -->
     <footer class="site-footer">
       <div class="footer-trust">
         <div class="footer-trust__item">
@@ -240,8 +239,8 @@
       </div>
     </footer>
 
-    <!-- [FIND: CUSTOMER SCRIPT] What it does: Loads storefront JavaScript connecting this page to backend/server.js /api/public/*. Connected to: customer/js/app.js. -->
-    <script src="js/app.js"></script>
+    <script src="js/shared.js"></script>
+    <script src="js/contact.js"></script>
   </body>
 </html>
 

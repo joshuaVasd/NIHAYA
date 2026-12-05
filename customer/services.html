@@ -1,7 +1,6 @@
 <!doctype html>
-<!-- [FILE: customer/services.html] Services page listing NIHAYA tech support, setup, and warranty services. -->
-<!-- QUICK CTRL+F: [FIND: NAVBAR] [FIND: SERVICES LIST] [FIND: FOOTER] -->
-<!-- Connected to: customer/css/styles.css and customer/js/app.js (navbar/cart count). -->
+<!-- [FILE: customer/services.html] Customer services page detailing NIHAYA warranty coverage, 3-day replacement policy, and claim reminders. -->
+<!-- TAGS: [FEATURE: NAVIGATION] [FEATURE: STATIC-PAGES] -->
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -17,7 +16,7 @@
   </head>
   <body data-page="services">
 
-    <!-- [FIND: NAVBAR] What it shows: Top store navigation bar (Home, Shop, Services, About, Contact, and Cart counter badge). Connected to: customer/js/app.js initNavigation() and updateCartCount(). -->
+    <!-- [FEATURE: NAVIGATION] Storefront top navbar and live cart counter badge. Connected: customer/js/shared.js -->
     <header class="header">
       <a href="index.html" class="header__logo">
         <img src="assets/images/nihaya-logo.png" alt="NIHAYA" />
@@ -37,7 +36,7 @@
 
     <main class="page-body">
 
-      <!-- [FIND: SERVICES LIST] What it shows: Grid of available store services and customer support offerings. -->
+      <!-- [FEATURE: STATIC-PAGES] Warranty & replacement policy banner, coverage cards, and claim reminders. -->
       <div class="services-panel">
 
         <div class="services-heading">
@@ -121,7 +120,7 @@
       </div>
     </main>
 
-    <!-- [FIND: FOOTER] What it shows: Bottom site footer with quick links, category shortcuts, and store contact details. Connected to: customer/css/styles.css. -->
+    <!-- [FEATURE: NAVIGATION] Site footer with trust badges, quick links, and Daet showroom details. -->
     <footer class="site-footer">
       <div class="footer-trust">
         <div class="footer-trust__item">
@@ -224,8 +223,7 @@
         </div>
     </footer>
 
-    <!-- [FIND: CUSTOMER SCRIPT] What it does: Loads storefront JavaScript connecting this page to backend/server.js /api/public/*. Connected to: customer/js/app.js. -->
-    <script src="js/app.js"></script>
+    <script src="js/shared.js"></script>
   </body>
 </html>
 

@@ -1,7 +1,6 @@
 <!doctype html>
-<!-- [FILE: admin/orders.html] Admin Orders management page (order table, payment verification, Delivery/Pickup status, printable slip). -->
-<!-- QUICK CTRL+F: [FIND: SIDEBAR MENU] [FIND: TOPBAR] [FIND: MAIN PAGE CONTENT] [FIND: MODAL CONTAINER] [FIND: ADMIN SCRIPT] -->
-<!-- Connected to: admin/js/app.js (renderOrders() and openOrderModal()), admin/css/styles.css, and backend/server.js. -->
+<!-- [FILE: admin/orders.html] Admin orders management with payment verification, delivery/pickup status, tracking, and printable slip. -->
+<!-- TAGS: [FEATURE: NAVIGATION] [FEATURE: ORDERS-ADMIN] -->
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -20,7 +19,7 @@
     <div id="app-shell" class="app-shell">
       <div id="mobile-backdrop" class="mobile-backdrop hidden"></div>
 
-      <!-- [FIND: SIDEBAR MENU] What it shows: Left navigation menu with links to Dashboard, Products, Orders, Customers, Marketing, My Account, View Storefront, and Logout. Connected to: admin/js/app.js syncSidebarBadges(). -->
+      <!-- [FEATURE: NAVIGATION] Admin sidebar navigation with live inquiry/order badges and storefront link. Connected: admin/js/shared.js -->
       <aside id="sidebar" class="sidebar" aria-label="Primary Navigation">
         <button id="mobile-close-btn" type="button" class="mobile-close-btn mobile-only" aria-label="Close navigation">
           <i data-lucide="x"></i>
@@ -65,7 +64,7 @@
 
       <div class="main-wrap">
 
-        <!-- [FIND: TOPBAR] What it shows: Top header bar displaying current page title, mobile menu button, and logged-in admin profile menu. Connected to: admin/js/app.js syncShell(). -->
+        <!-- [FEATURE: NAVIGATION] Topbar with page title, mobile menu toggle, and admin profile/logout popover. Connected: admin/js/shared.js -->
         <header class="topbar" id="topbar">
           <div class="topbar-left">
             <button
@@ -110,12 +109,12 @@
           </div>
         </header>
 
-        <!-- [FIND: MAIN PAGE CONTENT] What it shows: Empty container dynamically filled by admin/js/app.js (renderOrders() and openOrderModal()) after verifying admin login. Connected to: admin/js/app.js. -->
+        <!-- [FEATURE: ORDERS-ADMIN] Dynamic orders table with search, status filters, and quick actions. Connected: admin/js/orders.js | /api/orders -->
         <main id="page-root" class="page-root"></main>
       </div>
     </div>
 
-    <!-- [FIND: MODAL CONTAINER] What it shows: Reusable popup modal shell for viewing/editing orders, products, categories, customers, inquiries, and promos. Connected to: admin/js/app.js openModal(). -->
+    <!-- [FEATURE: ORDERS-ADMIN] Order detail modal for payment verification, tracking number, status updates, and packing slip. Connected: admin/js/order-modal.js -->
     <div id="modal-root" class="modal-overlay hidden" role="dialog" aria-modal="true">
       <div class="modal-backdrop" data-modal-close></div>
       <div id="modal-box" class="modal-box">
@@ -133,7 +132,7 @@
       </div>
     </div>
 
-    <!-- [FIND: CONFIRM POPUP] What it shows: Confirmation dialog shown before deleting records or toggling payment status. Connected to: admin/js/app.js confirmDialog(). -->
+    <!-- [FEATURE: ORDERS-ADMIN] Confirmation dialog before deleting orders or toggling payment status. Connected: admin/js/shared.js -->
     <div id="confirm-root" class="modal-overlay hidden" role="alertdialog" aria-modal="true">
       <div class="modal-backdrop" data-confirm-close></div>
       <div class="modal-box modal-sm">
@@ -155,8 +154,9 @@
 
     <div id="toast-container" class="toast-container"></div>
 
-    <!-- [FIND: ADMIN SCRIPT] What it does: Loads all Admin Dashboard logic and connects this page to backend/server.js. Connected to: admin/js/app.js. -->
-    <script src="./js/app.js"></script>
+    <script src="./js/shared.js"></script>
+    <script src="./js/order-modal.js"></script>
+    <script src="./js/orders.js"></script>
   </body>
 </html>
 
